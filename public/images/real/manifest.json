@@ -1,0 +1,326 @@
+{
+  "rice_miniket": {
+    "path": "/images/real/rice_miniket.jpg",
+    "file": "rice_miniket.jpg",
+    "mime": "image/jpeg",
+    "bytes": 35970
+  },
+  "rice_nazir": {
+    "path": "/images/real/rice_nazir.jpg",
+    "file": "rice_nazir.jpg",
+    "mime": "image/jpeg",
+    "bytes": 31552
+  },
+  "oil_soya": {
+    "path": "/images/real/oil_soya.jpg",
+    "file": "oil_soya.jpg",
+    "mime": "image/jpeg",
+    "bytes": 17489
+  },
+  "oil_mustard": {
+    "path": "/images/real/oil_mustard.jpg",
+    "file": "oil_mustard.jpg",
+    "mime": "image/jpeg",
+    "bytes": 25364
+  },
+  "dal_masoor": {
+    "path": "/images/real/dal_masoor.jpg",
+    "file": "dal_masoor.jpg",
+    "mime": "image/jpeg",
+    "bytes": 25395
+  },
+  "atta": {
+    "path": "/images/real/atta.jpg",
+    "file": "atta.jpg",
+    "mime": "image/jpeg",
+    "bytes": 24377
+  },
+  "sugar": {
+    "path": "/images/real/sugar.jpg",
+    "file": "sugar.jpg",
+    "mime": "image/jpeg",
+    "bytes": 42070
+  },
+  "mango": {
+    "path": "/images/real/mango.jpg",
+    "file": "mango.jpg",
+    "mime": "image/jpeg",
+    "bytes": 20859
+  },
+  "tomato": {
+    "path": "/images/real/tomato.jpg",
+    "file": "tomato.jpg",
+    "mime": "image/jpeg",
+    "bytes": 14023
+  },
+  "potato": {
+    "path": "/images/real/potato.jpg",
+    "file": "potato.jpg",
+    "mime": "image/jpeg",
+    "bytes": 27576
+  },
+  "onion": {
+    "path": "/images/real/onion.jpg",
+    "file": "onion.jpg",
+    "mime": "image/jpeg",
+    "bytes": 22733
+  },
+  "spinach": {
+    "path": "/images/real/spinach.jpg",
+    "file": "spinach.jpg",
+    "mime": "image/jpeg",
+    "bytes": 45737
+  },
+  "hilsa": {
+    "path": "/images/real/hilsa.jpg",
+    "file": "hilsa.jpg",
+    "mime": "image/jpeg",
+    "bytes": 41380
+  },
+  "rui": {
+    "path": "/images/real/rui.jpg",
+    "file": "rui.jpg",
+    "mime": "image/jpeg",
+    "bytes": 38209
+  },
+  "beef": {
+    "path": "/images/real/beef.jpg",
+    "file": "beef.jpg",
+    "mime": "image/jpeg",
+    "bytes": 23563
+  },
+  "chicken": {
+    "path": "/images/real/chicken.jpg",
+    "file": "chicken.jpg",
+    "mime": "image/jpeg",
+    "bytes": 31480
+  },
+  "egg": {
+    "path": "/images/real/egg.jpg",
+    "file": "egg.jpg",
+    "mime": "image/jpeg",
+    "bytes": 16390
+  },
+  "milk": {
+    "path": "/images/real/milk.jpg",
+    "file": "milk.jpg",
+    "mime": "image/jpeg",
+    "bytes": 17163
+  },
+  "butter": {
+    "path": "/images/real/butter.jpg",
+    "file": "butter.jpg",
+    "mime": "image/jpeg",
+    "bytes": 17679
+  },
+  "turmeric": {
+    "path": "/images/real/turmeric.jpg",
+    "file": "turmeric.jpg",
+    "mime": "image/jpeg",
+    "bytes": 36559
+  },
+  "biryani": {
+    "path": "/images/real/biryani.jpg",
+    "file": "biryani.jpg",
+    "mime": "image/jpeg",
+    "bytes": 31403
+  },
+  "tea_black": {
+    "path": "/images/real/tea_black.jpg",
+    "file": "tea_black.jpg",
+    "mime": "image/jpeg",
+    "bytes": 12941
+  },
+  "coffee": {
+    "path": "/images/real/coffee.jpg",
+    "file": "coffee.jpg",
+    "mime": "image/jpeg",
+    "bytes": 32487
+  },
+  "honey": {
+    "path": "/images/real/honey.jpg",
+    "file": "honey.jpg",
+    "mime": "image/jpeg",
+    "bytes": 55338
+  },
+  "juice": {
+    "path": "/images/real/juice.jpg",
+    "file": "juice.jpg",
+    "mime": "image/jpeg",
+    "bytes": 45414
+  },
+  "noodles": {
+    "path": "/images/real/noodles.jpg",
+    "file": "noodles.jpg",
+    "mime": "image/jpeg",
+    "bytes": 37920
+  },
+  "biscuit": {
+    "path": "/images/real/biscuit.jpg",
+    "file": "biscuit.jpg",
+    "mime": "image/jpeg",
+    "bytes": 14980
+  },
+  "bread": {
+    "path": "/images/real/bread.jpg",
+    "file": "bread.jpg",
+    "mime": "image/jpeg",
+    "bytes": 31650
+  },
+  "chips": {
+    "path": "/images/real/chips.jpg",
+    "file": "chips.jpg",
+    "mime": "image/jpeg",
+    "bytes": 27274
+  },
+  "icecream": {
+    "path": "/images/real/icecream.jpg",
+    "file": "icecream.jpg",
+    "mime": "image/jpeg",
+    "bytes": 40854
+  },
+  "soap": {
+    "path": "/images/real/soap.jpg",
+    "file": "soap.jpg",
+    "mime": "image/jpeg",
+    "bytes": 33221
+  },
+  "detergent": {
+    "path": "/images/real/detergent.jpg",
+    "file": "detergent.jpg",
+    "mime": "image/jpeg",
+    "bytes": 19818
+  },
+  "frypan": {
+    "path": "/images/real/frypan.jpg",
+    "file": "frypan.jpg",
+    "mime": "image/jpeg",
+    "bytes": 19131
+  },
+  "diaper": {
+    "path": "/images/real/diaper.jpg",
+    "file": "diaper.jpg",
+    "mime": "image/jpeg",
+    "bytes": 15756
+  },
+  "eggplant": {
+    "path": "/images/real/eggplant.jpg",
+    "file": "eggplant.jpg",
+    "mime": "image/jpeg",
+    "bytes": 38629
+  },
+  "cauliflower": {
+    "path": "/images/real/cauliflower.jpg",
+    "file": "cauliflower.jpg",
+    "mime": "image/jpeg",
+    "bytes": 14039
+  },
+  "cucumber": {
+    "path": "/images/real/cucumber.jpg",
+    "file": "cucumber.jpg",
+    "mime": "image/jpeg",
+    "bytes": 74649
+  },
+  "lime": {
+    "path": "/images/real/lime.jpg",
+    "file": "lime.jpg",
+    "mime": "image/jpeg",
+    "bytes": 25913
+  },
+  "garlic": {
+    "path": "/images/real/garlic.jpg",
+    "file": "garlic.jpg",
+    "mime": "image/jpeg",
+    "bytes": 57510
+  },
+  "chili": {
+    "path": "/images/real/chili.jpg",
+    "file": "chili.jpg",
+    "mime": "image/jpeg",
+    "bytes": 19559
+  },
+  "toothpaste": {
+    "path": "/images/real/toothpaste.jpg",
+    "file": "toothpaste.jpg",
+    "mime": "image/jpeg",
+    "bytes": 12504
+  },
+  "shampoo": {
+    "path": "/images/real/shampoo.jpg",
+    "file": "shampoo.jpg",
+    "mime": "image/jpeg",
+    "bytes": 17518
+  },
+  "dishwash": {
+    "path": "/images/real/dishwash.jpg",
+    "file": "dishwash.jpg",
+    "mime": "image/jpeg",
+    "bytes": 23798
+  },
+  "deodorant": {
+    "path": "/images/real/deodorant.jpg",
+    "file": "deodorant.jpg",
+    "mime": "image/jpeg",
+    "bytes": 36601
+  },
+  "soft_drink": {
+    "path": "/images/real/soft_drink.jpg",
+    "file": "soft_drink.jpg",
+    "mime": "image/jpeg",
+    "bytes": 31566
+  },
+  "snacks": {
+    "path": "/images/real/snacks.jpg",
+    "file": "snacks.jpg",
+    "mime": "image/jpeg",
+    "bytes": 40692
+  },
+  "tea_cup": {
+    "path": "/images/real/tea_cup.jpg",
+    "file": "tea_cup.jpg",
+    "mime": "image/jpeg",
+    "bytes": 28504
+  },
+  "banner_hero_1": {
+    "path": "/images/real/banner_hero_1.jpg",
+    "file": "banner_hero_1.jpg",
+    "mime": "image/jpeg",
+    "bytes": 258090
+  },
+  "banner_hero_2": {
+    "path": "/images/real/banner_hero_2.jpg",
+    "file": "banner_hero_2.jpg",
+    "mime": "image/jpeg",
+    "bytes": 153728
+  },
+  "banner_veg": {
+    "path": "/images/real/banner_veg.jpg",
+    "file": "banner_veg.jpg",
+    "mime": "image/jpeg",
+    "bytes": 511227
+  },
+  "banner_meat": {
+    "path": "/images/real/banner_meat.jpg",
+    "file": "banner_meat.jpg",
+    "mime": "image/jpeg",
+    "bytes": 143576
+  },
+  "banner_fish": {
+    "path": "/images/real/banner_fish.jpg",
+    "file": "banner_fish.jpg",
+    "mime": "image/jpeg",
+    "bytes": 126741
+  },
+  "banner_spices": {
+    "path": "/images/real/banner_spices.jpg",
+    "file": "banner_spices.jpg",
+    "mime": "image/jpeg",
+    "bytes": 308128
+  },
+  "banner_deals": {
+    "path": "/images/real/banner_deals.jpg",
+    "file": "banner_deals.jpg",
+    "mime": "image/jpeg",
+    "bytes": 170912
+  }
+}
