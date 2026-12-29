@@ -152,6 +152,23 @@ const EXACT_FILE_MAP: Record<string, string> = {
   "sofy-sanitary-xl15": "sofy-sanitary-xl15.webp",
   "sofy-sanitary-8pads": "sofy-sanitary-8pads.webp",
   "veet-cream": "veet-cream.webp",
+  "main-hero1": "main-hero1.webp",
+  "main-hero2": "main-hero2.webp",
+  "main-hero3": "main-hero3.webp",
+  "main-hero4": "main-hero4.webp",
+  "main-hero5": "main-hero5.webp",
+  "main-hero6": "main-hero6.webp",
+  "main-hero7": "main-hero7.webp",
+  "special-savings": "special-savings.webp",
+  "special-savings1": "special-savings1.webp",
+  "himalaya-megadeals": "himalaya-megadeals.webp",
+  "home-best-deals": "home-best-deals.webp",
+  "fresh-vegetables": "fresh-vegetables.webp",
+  "daily-necessitities": "daily-necessitities.jpeg",
+  "fresh-meat": "fresh-meat.jpeg",
+  "fresh-fish": "fresh-fish.jpeg",
+  "stock-up-on": "stock-up-on.jpeg",
+  "affordable-monthly": "affordable-monthly.webp",
 };
 
 export function getRealImage(key: string): string {

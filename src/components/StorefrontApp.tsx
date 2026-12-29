@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Baby,
   Briefcase,
   Check,
   ChevronLeft,
@@ -10,27 +9,21 @@ import {
   Clock,
   Copy,
   CreditCard,
-  Dog,
   Flame,
-  Gamepad2,
   Headphones,
   Heart,
   HelpCircle,
-  Home,
   MapPin,
   Menu,
-  Pencil,
   Phone,
   Search,
   ShieldCheck,
-  Shirt,
   ShoppingBag,
   Smartphone,
   Sparkles,
   Store,
   Truck,
   User,
-  UtensilsCrossed,
   Wifi,
   WifiOff,
   X,
@@ -44,7 +37,8 @@ import { CartDrawer } from "./CartDrawer";
 import { WishlistDrawer } from "./WishlistDrawer";
 import { CheckoutModal } from "./CheckoutModal";
 import { OrderTrackingModal } from "./OrderTrackingModal";
-import { ProductDetailModal } from "./ProductDetailModal";
+import { ProductDetailView } from "./ProductDetailView";
+import { QuickCategoryView, QuickCollectionConfig } from "./QuickCategoryView";
 import { ChatbotWidget } from "./ChatbotWidget";
 import { FREE_DELIVERY_THRESHOLD, useStore } from "./StoreProvider";
 
@@ -88,20 +82,717 @@ const DELIVERY_AREAS = [
   "Sylhet",
 ];
 
-// Exact 11 vertical sidebar items from Screenshot 1
-const SIDEBAR_ITEMS: Array<{ label: string; labelBn: string; icon: React.ReactNode; catId: string }> = [
-  { label: "Food", labelBn: "খাদ্যপণ্য", icon: <UtensilsCrossed className="w-4 h-4 text-slate-600" />, catId: "rice-staples" },
-  { label: "Baby Food & Care", labelBn: "বেবি ফুড ও কেয়ার", icon: <Baby className="w-4 h-4 text-slate-600" />, catId: "baby-care" },
-  { label: "Diapers", labelBn: "ডায়াপার", icon: <Baby className="w-4 h-4 text-slate-600" />, catId: "baby-care" },
-  { label: "Home Cleaning", labelBn: "হোম ক্লিনিং", icon: <Sparkles className="w-4 h-4 text-slate-600" />, catId: "household" },
-  { label: "Pet Essentials", labelBn: "পেট এসেনশিয়ালস", icon: <Dog className="w-4 h-4 text-slate-600" />, catId: "all" },
-  { label: "Beauty & Health", labelBn: "বিউটি ও হেলথ", icon: <Heart className="w-4 h-4 text-slate-600" />, catId: "personal-care" },
-  { label: "Fashion & Lifestyle", labelBn: "ফ্যাশন ও লাইফস্টাইল", icon: <Shirt className="w-4 h-4 text-slate-600" />, catId: "personal-care" },
-  { label: "Home & Kitchen", labelBn: "হোম ও কিচেন", icon: <Home className="w-4 h-4 text-slate-600" />, catId: "household" },
-  { label: "Stationeries", labelBn: "স্টেশনারিজ", icon: <Pencil className="w-4 h-4 text-slate-600" />, catId: "all" },
-  { label: "Toys & Sports", labelBn: "টয়স ও স্পোর্টস", icon: <Gamepad2 className="w-4 h-4 text-slate-600" />, catId: "all" },
-  { label: "Gadget", labelBn: "গ্যাজেট", icon: <Smartphone className="w-4 h-4 text-slate-600" />, catId: "all" },
+// Crisp monochrome outline icons matching the exact 11 Shwapno category icons
+const icoProps = {
+  className: "w-[20px] h-[20px] shrink-0",
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.4,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true as const,
+};
+
+const CAT_ICONS = {
+  food: (
+    <svg {...icoProps}>
+      <path d="M5 10.5h14l-1 10.5H6L5 10.5z" />
+      <path d="M5 10.5L7 8h10l2 2.5" />
+      <path d="M8.5 10.5V6.2c0-1.2.8-2 2-2s2 .8 2 2" />
+      <path d="M12.5 10.5V5.2c0-1 .7-1.7 1.6-1.7" />
+      <path d="M15.5 10.5l1.6-4.2" />
+      <path d="M8 10.5L6.5 6.8" />
+      <path d="M9 14.5h6M12 10.5v10.5" strokeOpacity={0.35} />
+    </svg>
+  ),
+  babyCare: (
+    <svg {...icoProps}>
+      <rect x="13" y="9" width="5.5" height="11" rx="1.5" />
+      <path d="M14.2 9V7.2h3.1V9" />
+      <path d="M15 7.2c0-1.2.3-2 .75-2s.75.8.75 2" />
+      <path d="M13 13h2.2M13 15.8h2.2" />
+      <path d="M6.2 15.2a3.8 3.8 0 0 1 6.2-5.1" />
+      <circle cx="8.2" cy="17.8" r="2.2" />
+      <path d="M7.1 17.8a1.1 1.1 0 1 0 2.2 0" />
+      <path d="M8.8 11.2c.6-2.5 1.8-5 3.6-5.2" />
+      <circle cx="11.2" cy="7.2" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  ),
+  diapers: (
+    <svg {...icoProps}>
+      <path d="M4.5 6.5h15v4.2c0 4.6-2.9 8.3-7.5 8.8-4.6-.5-7.5-4.2-7.5-8.8V6.5z" />
+      <path d="M4.5 9.8h15" />
+      <path d="M4.5 9.8c2.6.5 4.4 2.8 4.4 6.2v2.4" />
+      <path d="M19.5 9.8c-2.6.5-4.4 2.8-4.4 6.2v2.4" />
+      <path d="M4.5 7.2h2.4v2.6H4.5zM17.1 7.2h2.4v2.6h-2.4z" />
+      <path d="M12 14.9s-1.8-1.1-1.8-2.3a1 1 0 0 1 1.8-.6 1 1 0 0 1 1.8.6c0 1.2-1.8 2.3-1.8 2.3z" />
+    </svg>
+  ),
+  cleaning: (
+    <svg {...icoProps}>
+      <path d="M4.5 10.5h6.5l-1 9.5h-4.5l-1-9.5z" />
+      <path d="M4.5 10.5c0-1.6 1.5-2.6 3.25-2.6s3.25 1 3.25 2.6" />
+      <path d="M5.5 14h4.5" strokeOpacity={0.5} />
+      <path d="M16 4v10" />
+      <path d="M14 14h4l2 6h-8l2-6z" />
+      <path d="M14.5 17v3M16 16.5V20M17.5 17v3" />
+    </svg>
+  ),
+  pet: (
+    <svg {...icoProps}>
+      <path d="M3.5 18.5h17l-2.4-7.5C17.2 8.2 14.8 6.5 12 6.5s-5.2 1.7-6.1 4.5l-2.4 7.5z" />
+      <path d="M3 18.5h18v1.8H3z" />
+      <circle cx="12" cy="14.6" r="1.4" />
+      <circle cx="10.2" cy="12.2" r="0.7" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="11.4" r="0.7" fill="currentColor" stroke="none" />
+      <circle cx="13.8" cy="12.2" r="0.7" fill="currentColor" stroke="none" />
+    </svg>
+  ),
+  beauty: (
+    <svg {...icoProps}>
+      <circle cx="10.8" cy="15.8" r="4.2" />
+      <circle cx="10.8" cy="15.8" r="2.7" />
+      <path d="M5 19.8v-8.8" />
+      <path d="M3.7 7.8h2.6l-.5 3.2H4.2L3.7 7.8z" />
+      <path d="M3.7 7.8V4.8c0-.5.6-.8 1.3-.8s1.3.3 1.3.8v3" />
+      <rect x="16.5" y="12.5" width="3.8" height="7.5" rx="0.5" />
+      <path d="M17.1 12.5v-4l2.6-2v6" />
+    </svg>
+  ),
+  fashion: (
+    <svg {...icoProps}>
+      <path d="M9 4.5l1.3 2.5h3.4L15 4.5" />
+      <path d="M9 4.5L6.5 7.5l2 3.2" />
+      <path d="M15 4.5l2.5 3-2 3.2" />
+      <path d="M8.5 10.7h7L19 19.8H5l3.5-9.1z" />
+      <path d="M8.5 12.5h7" />
+      <path d="M10.5 12.5L9 19.6M13.5 12.5l1.5 7.1" strokeOpacity={0.45} />
+    </svg>
+  ),
+  kitchen: (
+    <svg {...icoProps}>
+      <path d="M5.5 12h13v5.8a2.2 2.2 0 0 1-2.2 2.2H7.7a2.2 2.2 0 0 1-2.2-2.2V12z" />
+      <path d="M4.5 12h15" />
+      <path d="M6.2 12C6.2 8.2 8.8 6.5 12 6.5s5.8 1.7 5.8 5.5" />
+      <path d="M10.2 6.5V5h3.6v1.5" />
+      <path d="M3.5 14h2M18.5 14h2" />
+      <rect x="9.5" y="14.5" width="5" height="3.2" rx="0.7" />
+      <circle cx="12" cy="16.1" r="0.6" fill="currentColor" stroke="none" />
+      <path d="M15.8 5.2c.5-.8.2-1.6-.2-2.2" />
+    </svg>
+  ),
+  stationeries: (
+    <svg {...icoProps}>
+      <path d="M7.5 10h11v9.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5V10z" />
+      <path d="M7.5 13H5.2a1.2 1.2 0 0 0-1.2 1.2v2.6a1.2 1.2 0 0 0 1.2 1.2h2.3" />
+      <path d="M9.5 10V5.2l1.2-2 1.2 2V10" />
+      <path d="M13.2 10V4h2.6v6" />
+      <path d="M14.3 5.8h1.5M14.3 7.8h1.5" />
+    </svg>
+  ),
+  toys: (
+    <svg {...icoProps}>
+      <circle cx="7.4" cy="6.4" r="1.9" />
+      <circle cx="13.6" cy="6.4" r="1.9" />
+      <circle cx="10.5" cy="9.2" r="3.4" />
+      <circle cx="9.4" cy="8.5" r="0.45" fill="currentColor" stroke="none" />
+      <circle cx="11.6" cy="8.5" r="0.45" fill="currentColor" stroke="none" />
+      <path d="M10 10.2h1" />
+      <path d="M6.8 14.5c0-1.9 1.6-2.9 3.7-2.9s3.7 1 3.7 2.9v1.8a3.7 3.7 0 0 1-7.4 0v-1.8z" />
+      <circle cx="6.2" cy="18.2" r="1.6" />
+      <circle cx="14.2" cy="18.2" r="1.6" />
+      <rect x="16.2" y="14.8" width="4.4" height="4.4" rx="0.6" />
+      <path d="M18.4 16v2" />
+    </svg>
+  ),
+  gadget: (
+    <svg {...icoProps}>
+      <rect x="10.5" y="4" width="9" height="16" rx="1.6" />
+      <path d="M10.5 7.2h9M10.5 16.8h9" />
+      <circle cx="15" cy="18.4" r="0.6" fill="currentColor" stroke="none" />
+      <circle cx="5.2" cy="9.2" r="1.3" />
+      <circle cx="7.9" cy="11" r="1.1" />
+      <path d="M5.2 10.5v8.5M7.9 12.1v6.9" />
+    </svg>
+  ),
+};
+
+// 3-Level Cascading Category Mega Menu (exact shwapno.com structure)
+type MegaLeaf = { label: string; labelBn?: string; catId: string; tabId?: StorefrontTab };
+type MegaSub = { label: string; labelBn?: string; catId: string; tabId?: StorefrontTab; children?: MegaLeaf[] };
+type MegaCat = {
+  label: string;
+  labelBn: string;
+  icon: React.ReactNode;
+  catId: string;
+  children: MegaSub[];
+};
+
+const SIDEBAR_ITEMS: MegaCat[] = [
+  {
+    label: "Food",
+    labelBn: "খাদ্যপণ্য",
+    icon: CAT_ICONS.food,
+    catId: "rice-staples",
+    children: [
+      {
+        label: "Fruits & Vegetables",
+        catId: "fresh-produce",
+        children: [
+          { label: "Fresh Fruits", catId: "fresh-produce" },
+          { label: "Fresh Vegetables", catId: "fresh-produce" },
+          { label: "Dry Fruits", catId: "fresh-produce" },
+          { label: "Dry Vegetables", catId: "fresh-produce" },
+        ],
+      },
+      {
+        label: "Meat & Fish",
+        catId: "meat-fish",
+        children: [
+          { label: "Beef & Mutton", catId: "meat-fish" },
+          { label: "Chicken & Poultry", catId: "meat-fish" },
+          { label: "Fresh Fish", catId: "meat-fish" },
+          { label: "Frozen Fish", catId: "meat-fish" },
+        ],
+      },
+      { label: "Eggs", catId: "dairy-eggs" },
+      {
+        label: "Baking Needs",
+        catId: "spices-sauces",
+        children: [
+          { label: "Flour & Atta", catId: "rice-staples" },
+          { label: "Baking Powder & Yeast", catId: "spices-sauces" },
+          { label: "Sugar & Sweeteners", catId: "rice-staples" },
+          { label: "Cake & Dessert Mixes", catId: "snacks-bakery" },
+        ],
+      },
+      {
+        label: "Drinks",
+        catId: "beverages",
+        children: [
+          { label: "Soft Drinks", catId: "beverages" },
+          { label: "Juices", catId: "beverages" },
+          { label: "Tea & Coffee", catId: "beverages" },
+          { label: "Mineral Water", catId: "beverages" },
+        ],
+      },
+      {
+        label: "Snacks",
+        catId: "snacks-bakery",
+        children: [
+          { label: "Biscuits & Cookies", catId: "snacks-bakery" },
+          { label: "Chips & Chanachur", catId: "snacks-bakery" },
+          { label: "Nuts & Seeds", catId: "snacks-bakery" },
+          { label: "Bakery & Bread", catId: "snacks-bakery" },
+        ],
+      },
+      {
+        label: "Frozen",
+        catId: "snacks-bakery",
+        children: [
+          { label: "Chicken Nuggets", catId: "snacks-bakery" },
+          { label: "Paratha & Roti", catId: "snacks-bakery" },
+          { label: "Samosa & Singara", catId: "snacks-bakery" },
+          { label: "French Fries", catId: "snacks-bakery" },
+        ],
+      },
+      {
+        label: "Canned Food",
+        catId: "spices-sauces",
+        children: [
+          { label: "Canned Vegetables", catId: "spices-sauces" },
+          { label: "Canned Fruits", catId: "spices-sauces" },
+          { label: "Sardines & Tuna", catId: "meat-fish" },
+        ],
+      },
+      { label: "Ice Cream", catId: "dairy-eggs" },
+      { label: "Candy & Chocolate", catId: "snacks-bakery" },
+      {
+        label: "Dairy",
+        catId: "dairy-eggs",
+        children: [
+          { label: "Liquid Milk", catId: "dairy-eggs" },
+          { label: "Powder Milk", catId: "dairy-eggs" },
+          { label: "Yogurt & Curd", catId: "dairy-eggs" },
+          { label: "Butter & Cheese", catId: "dairy-eggs" },
+        ],
+      },
+      {
+        label: "Breakfast",
+        catId: "snacks-bakery",
+        children: [
+          { label: "Cereals & Oats", catId: "snacks-bakery" },
+          { label: "Bread & Jam", catId: "snacks-bakery" },
+          { label: "Honey & Spreads", catId: "spices-sauces" },
+          { label: "Noodles & Pasta", catId: "snacks-bakery" },
+        ],
+      },
+      {
+        label: "Sauces & Pickles",
+        catId: "spices-sauces",
+        children: [
+          { label: "Tomato Sauce", catId: "spices-sauces" },
+          { label: "Soy & Chili Sauce", catId: "spices-sauces" },
+          { label: "Pickles (Achar)", catId: "spices-sauces" },
+          { label: "Mayonnaise & Dressings", catId: "spices-sauces" },
+        ],
+      },
+      {
+        label: "Cooking",
+        catId: "rice-staples",
+        children: [
+          { label: "Rice (Chal)", catId: "rice-staples" },
+          { label: "Oil & Ghee", catId: "rice-staples" },
+          { label: "Lentils (Dal)", catId: "rice-staples" },
+          { label: "Spices & Masala", catId: "spices-sauces" },
+          { label: "Salt & Sugar", catId: "rice-staples" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Baby Food & Care",
+    labelBn: "বেবি ফুড ও কেয়ার",
+    icon: CAT_ICONS.babyCare,
+    catId: "baby-care",
+    children: [
+      {
+        label: "Baby Food",
+        catId: "baby-care",
+        children: [
+          { label: "Infant Formula", catId: "baby-care" },
+          { label: "Baby Cereal", catId: "baby-care" },
+          { label: "Purees & Snacks", catId: "baby-care" },
+        ],
+      },
+      {
+        label: "Baby Bath & Skincare",
+        catId: "baby-care",
+        children: [
+          { label: "Baby Lotion & Cream", catId: "baby-care" },
+          { label: "Baby Shampoo & Wash", catId: "baby-care" },
+          { label: "Baby Oil & Powder", catId: "baby-care" },
+        ],
+      },
+      { label: "Baby Wipes & Tissue", catId: "baby-care" },
+      {
+        label: "Feeding Essentials",
+        catId: "baby-care",
+        children: [
+          { label: "Feeding Bottles", catId: "baby-care" },
+          { label: "Pacifiers & Teethers", catId: "baby-care" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Diapers",
+    labelBn: "ডায়াপার",
+    icon: CAT_ICONS.diapers,
+    catId: "baby-care",
+    children: [
+      {
+        label: "Tape Diapers",
+        catId: "baby-care",
+        children: [
+          { label: "Newborn", catId: "baby-care" },
+          { label: "Small / Medium", catId: "baby-care" },
+          { label: "Large / XL", catId: "baby-care" },
+        ],
+      },
+      {
+        label: "Pant Diapers",
+        catId: "baby-care",
+        children: [
+          { label: "Small / Medium", catId: "baby-care" },
+          { label: "Large / XL / XXL", catId: "baby-care" },
+        ],
+      },
+      { label: "Adult Diapers", catId: "personal-care" },
+    ],
+  },
+  {
+    label: "Home Cleaning",
+    labelBn: "হোম ক্লিনিং",
+    icon: CAT_ICONS.cleaning,
+    catId: "household",
+    children: [
+      {
+        label: "Laundry",
+        catId: "household",
+        children: [
+          { label: "Detergent Powder", catId: "household" },
+          { label: "Liquid Detergent", catId: "household" },
+          { label: "Fabric Softener", catId: "household" },
+        ],
+      },
+      {
+        label: "Dishwashing",
+        catId: "household",
+        children: [
+          { label: "Dishwash Liquid", catId: "household" },
+          { label: "Dishwash Bar", catId: "household" },
+          { label: "Scrubbers & Sponges", catId: "household" },
+        ],
+      },
+      {
+        label: "Surface & Floor Cleaners",
+        catId: "household",
+        children: [
+          { label: "Floor Cleaner", catId: "household" },
+          { label: "Glass Cleaner", catId: "household" },
+          { label: "Disinfectants", catId: "household" },
+        ],
+      },
+      { label: "Toilet Cleaners", catId: "household" },
+      { label: "Air Fresheners", catId: "household" },
+    ],
+  },
+  {
+    label: "Pet Essentials",
+    labelBn: "পেট এসেনশিয়ালস",
+    icon: CAT_ICONS.pet,
+    catId: "all",
+    children: [
+      {
+        label: "Cat Food & Care",
+        catId: "all",
+        children: [
+          { label: "Dry Cat Food", catId: "all" },
+          { label: "Wet Cat Food", catId: "all" },
+          { label: "Cat Litter", catId: "all" },
+        ],
+      },
+      {
+        label: "Dog Food & Care",
+        catId: "all",
+        children: [
+          { label: "Dry Dog Food", catId: "all" },
+          { label: "Dog Treats", catId: "all" },
+        ],
+      },
+      { label: "Pet Accessories", catId: "all" },
+    ],
+  },
+  {
+    label: "Beauty & Health",
+    labelBn: "বিউটি ও হেলথ",
+    icon: CAT_ICONS.beauty,
+    catId: "personal-care",
+    children: [
+      {
+        label: "Skincare",
+        catId: "personal-care",
+        tabId: "winter",
+        children: [
+          { label: "Face Wash", catId: "personal-care", tabId: "winter" },
+          { label: "Moisturizers & Lotions", catId: "personal-care", tabId: "winter" },
+          { label: "Serums & Creams", catId: "personal-care", tabId: "winter" },
+          { label: "Sunscreen", catId: "personal-care" },
+        ],
+      },
+      {
+        label: "Hair Care",
+        catId: "personal-care",
+        children: [
+          { label: "Shampoo", catId: "personal-care" },
+          { label: "Conditioner", catId: "personal-care" },
+          { label: "Hair Oil", catId: "personal-care" },
+        ],
+      },
+      {
+        label: "Oral Care",
+        catId: "personal-care",
+        children: [
+          { label: "Toothpaste", catId: "personal-care" },
+          { label: "Toothbrush", catId: "personal-care" },
+          { label: "Mouthwash", catId: "personal-care" },
+        ],
+      },
+      {
+        label: "Bath & Body",
+        catId: "personal-care",
+        children: [
+          { label: "Soaps", catId: "personal-care" },
+          { label: "Body Wash", catId: "personal-care" },
+          { label: "Deodorant & Perfume", catId: "personal-care" },
+        ],
+      },
+      {
+        label: "Women's Care",
+        catId: "personal-care",
+        tabId: "womens",
+        children: [
+          { label: "Sanitary Napkins", catId: "personal-care", tabId: "womens" },
+          { label: "Hair Removal Cream", catId: "personal-care", tabId: "womens" },
+        ],
+      },
+      {
+        label: "Men's Grooming",
+        catId: "personal-care",
+        children: [
+          { label: "Shaving Cream & Gel", catId: "personal-care" },
+          { label: "Razors & Blades", catId: "personal-care" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Fashion & Lifestyle",
+    labelBn: "ফ্যাশন ও লাইফস্টাইল",
+    icon: CAT_ICONS.fashion,
+    catId: "personal-care",
+    children: [
+      {
+        label: "Men's Apparel",
+        catId: "all",
+        children: [
+          { label: "T-Shirts & Polos", catId: "all" },
+          { label: "Casual Shirts", catId: "all" },
+        ],
+      },
+      {
+        label: "Women's Apparel",
+        catId: "all",
+        tabId: "womens",
+        children: [
+          { label: "Tops & Kurtis", catId: "all", tabId: "womens" },
+          { label: "Scarves & Accessories", catId: "all", tabId: "womens" },
+        ],
+      },
+      { label: "Footwear", catId: "all" },
+      { label: "Watches & Accessories", catId: "all" },
+    ],
+  },
+  {
+    label: "Home & Kitchen",
+    labelBn: "হোম ও কিচেন",
+    icon: CAT_ICONS.kitchen,
+    catId: "household",
+    children: [
+      {
+        label: "Cookware",
+        catId: "household",
+        children: [
+          { label: "Frying Pans", catId: "household" },
+          { label: "Pressure Cookers", catId: "household" },
+          { label: "Pots & Sets", catId: "household" },
+        ],
+      },
+      {
+        label: "Kitchen Storage",
+        catId: "household",
+        children: [
+          { label: "Containers & Jars", catId: "household" },
+          { label: "Water Bottles", catId: "household" },
+          { label: "Lunch Boxes", catId: "household" },
+        ],
+      },
+      {
+        label: "Tableware & Dining",
+        catId: "household",
+        children: [
+          { label: "Plates & Bowls", catId: "household" },
+          { label: "Glasses & Mugs", catId: "household" },
+        ],
+      },
+      { label: "Home Decor & Linens", catId: "household" },
+    ],
+  },
+  {
+    label: "Stationeries",
+    labelBn: "স্টেশনারিজ",
+    icon: CAT_ICONS.stationeries,
+    catId: "all",
+    children: [
+      {
+        label: "Pens & Pencils",
+        catId: "all",
+        children: [
+          { label: "Ballpoint Pens", catId: "all" },
+          { label: "Gel Pens", catId: "all" },
+          { label: "Markers & Highlighters", catId: "all" },
+        ],
+      },
+      {
+        label: "Notebooks & Paper",
+        catId: "all",
+        children: [
+          { label: "Exercise Books", catId: "all" },
+          { label: "Sticky Notes", catId: "all" },
+          { label: "Printing Paper", catId: "all" },
+        ],
+      },
+      {
+        label: "Office Supplies",
+        catId: "all",
+        children: [
+          { label: "Files & Folders", catId: "all" },
+          { label: "Tape & Glue", catId: "all" },
+          { label: "Scissors & Staplers", catId: "all" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Toys & Sports",
+    labelBn: "টয়স ও স্পোর্টস",
+    icon: CAT_ICONS.toys,
+    catId: "all",
+    children: [
+      {
+        label: "Kids Toys",
+        catId: "all",
+        children: [
+          { label: "Soft Toys", catId: "all" },
+          { label: "Educational Toys", catId: "all" },
+          { label: "Action Figures", catId: "all" },
+        ],
+      },
+      {
+        label: "Sports & Fitness",
+        catId: "all",
+        children: [
+          { label: "Cricket & Football", catId: "all" },
+          { label: "Badminton", catId: "all" },
+          { label: "Yoga & Gym Gear", catId: "all" },
+        ],
+      },
+      { label: "Board Games", catId: "all" },
+    ],
+  },
+  {
+    label: "Gadget",
+    labelBn: "গ্যাজেট",
+    icon: CAT_ICONS.gadget,
+    catId: "all",
+    children: [
+      { label: "Mobile Accessories", catId: "all" },
+      { label: "Chargers & Cables", catId: "all" },
+      { label: "Headphones & Earbuds", catId: "all" },
+      { label: "Smart Watches & Power", catId: "all" },
+    ],
+  },
 ];
+
+function CategoryMegaMenu({
+  lang,
+  onSelect,
+  className = "",
+}: {
+  lang: "en" | "bn";
+  onSelect: (catId: string, tabId?: StorefrontTab) => void;
+  className?: string;
+}) {
+  const [hoverCat, setHoverCat] = useState<number | null>(null);
+  const [hoverSub, setHoverSub] = useState<number | null>(null);
+
+  const activeCat = hoverCat !== null ? SIDEBAR_ITEMS[hoverCat] : null;
+  const activeSub = activeCat && hoverSub !== null ? activeCat.children[hoverSub] : null;
+
+  return (
+    <div
+      className={`relative flex items-stretch ${className}`}
+      onMouseLeave={() => {
+        setHoverCat(null);
+        setHoverSub(null);
+      }}
+    >
+      {/* Column 1: Main Categories */}
+      <ul
+        role="menu"
+        className="w-full bg-white py-1.5"
+      >
+        {SIDEBAR_ITEMS.map((item, cIdx) => {
+          const isActive = hoverCat === cIdx;
+          return (
+            <li
+              key={item.label}
+              onMouseEnter={() => {
+                setHoverCat(cIdx);
+                setHoverSub(null);
+              }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => onSelect(item.catId)}
+                className={`w-full px-3.5 py-2 flex items-center justify-between text-[12.5px] font-medium transition-colors text-left ${
+                  isActive ? "text-[#EE1C25] bg-slate-50/70" : "text-slate-800 hover:text-[#EE1C25]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <span className={isActive ? "text-[#EE1C25]" : "text-slate-600"}>{item.icon}</span>
+                  <span className="truncate">{lang === "bn" ? item.labelBn : item.label}</span>
+                </span>
+                {item.children.length > 0 && (
+                  <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#EE1C25]" : "text-slate-400"}`} />
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Column 2: Subcategories Flyout */}
+      {activeCat && activeCat.children.length > 0 && (
+        <ul
+          role="menu"
+          className="hidden md:block absolute left-full top-0 w-[245px] min-h-full bg-white border border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1.5 z-[70]"
+        >
+          {activeCat.children.map((sub, sIdx) => {
+            const isSubActive = hoverSub === sIdx;
+            const hasChildren = Boolean(sub.children && sub.children.length > 0);
+            return (
+              <li
+                key={sub.label}
+                onMouseEnter={() => setHoverSub(sIdx)}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => onSelect(sub.catId, sub.tabId)}
+                  className={`w-full px-3.5 py-2 flex items-center justify-between text-[12.5px] font-medium transition-colors text-left ${
+                    isSubActive
+                      ? "bg-[#EE1C25] text-white"
+                      : "text-slate-800 hover:bg-[#EE1C25] hover:text-white"
+                  }`}
+                >
+                  <span className="truncate">{sub.label}</span>
+                  {hasChildren && (
+                    <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${isSubActive ? "text-white" : "text-slate-400"}`} />
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* Column 3: Sub-subcategories Flyout */}
+      {activeSub && activeSub.children && activeSub.children.length > 0 && (
+        <ul
+          role="menu"
+          className="hidden md:block absolute left-[calc(100%+245px)] top-0 w-[245px] min-h-full bg-white border border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1.5 z-[80]"
+        >
+          {activeSub.children.map((leaf) => (
+            <li key={leaf.label}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => onSelect(leaf.catId, leaf.tabId)}
+                className="w-full px-3.5 py-2 flex items-center justify-between text-[12.5px] font-medium text-slate-800 hover:text-[#EE1C25] hover:bg-red-50/60 transition-colors text-left"
+              >
+                <span className="truncate">{leaf.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function StorefrontApp({
   initialTab = "home",
@@ -140,12 +831,39 @@ export function StorefrontApp({
   const [searchOpen, setSearchOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
-  // Hero slider
-  const activeBanners = useMemo(
-    () => db.banners.filter((b) => b.isActive).sort((a, b) => a.sortOrder - b.sortOrder),
-    [db.banners]
+  // Hero slider (7 official full-artwork Shwapno banners)
+  const heroSlides = useMemo(
+    (): Array<{ key: string; alt: string; targetTab: StorefrontTab }> => [
+      { key: "main-hero1", alt: "Super Saver Monthly Grocery - SAVE8 / SAVE10", targetTab: "offers" },
+      { key: "main-hero2", alt: "LUX GlutaCation", targetTab: "womens" },
+      { key: "main-hero3", alt: "Winter Mania Up to 45% Off - UBL100", targetTab: "unilever" },
+      { key: "main-hero4", alt: "Savings on BBQing @ Shwapno Online - Up to 50% Discount", targetTab: "deals" },
+      { key: "main-hero5", alt: "4 Ways to Save on Every Cart", targetTab: "offers" },
+      { key: "main-hero6", alt: "Himalaya Big Saving. Beautiful Skin. Up to 50% Off", targetTab: "winter" },
+      { key: "main-hero7", alt: "EcoFlow Up to 11% Off", targetTab: "deals" },
+    ],
+    []
   );
   const [bannerIdx, setBannerIdx] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+
+  // Horizontal scrollable 37 quick-category tiles below Hero
+  const quickScrollRef = useRef<HTMLDivElement>(null);
+  const [quickCanPrev, setQuickCanPrev] = useState(false);
+  const [quickCanNext, setQuickCanNext] = useState(true);
+
+  const updateQuickArrows = () => {
+    const el = quickScrollRef.current;
+    if (!el) return;
+    setQuickCanPrev(el.scrollLeft > 4);
+    setQuickCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  const scrollQuickTiles = (dir: -1 | 1) => {
+    const el = quickScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth, behavior: "smooth" });
+  };
 
   // Drawers & modals
   const [cartOpen, setCartOpen] = useState(false);
@@ -154,6 +872,7 @@ export function StorefrontApp({
   const [trackOpen, setTrackOpen] = useState(false);
   const [trackOrderId, setTrackOrderId] = useState<string | undefined>(undefined);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+  const [activeCollection, setActiveCollection] = useState<QuickCollectionConfig | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const catDropdownRef = useRef<HTMLDivElement>(null);
@@ -173,12 +892,18 @@ export function StorefrontApp({
   }, [initialProductId, db.products]);
 
   useEffect(() => {
-    if (activeBanners.length <= 1) return;
+    if (heroSlides.length <= 1 || heroPaused) return;
     const id = window.setInterval(() => {
-      setBannerIdx((i) => (i + 1) % activeBanners.length);
-    }, 5500);
+      setBannerIdx((i) => (i + 1) % heroSlides.length);
+    }, 4500);
     return () => window.clearInterval(id);
-  }, [activeBanners.length]);
+  }, [heroSlides.length, heroPaused]);
+
+  useEffect(() => {
+    updateQuickArrows();
+    window.addEventListener("resize", updateQuickArrows);
+    return () => window.removeEventListener("resize", updateQuickArrows);
+  }, [tab]);
 
   useEffect(() => {
     const onClickOutside = (ev: MouseEvent) => {
@@ -434,10 +1159,17 @@ export function StorefrontApp({
     return list;
   }, [activeProducts, selectedCat, selectedSubcat, searchQuery, maxPriceFilter, onlyInStock, sortBy]);
 
-  const currentBanner = activeBanners[bannerIdx % Math.max(1, activeBanners.length)];
   const currentCatObj = db.categories.find((c) => c.id === selectedCat);
 
+  useEffect(() => {
+    if (activeProduct) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [activeProduct?.id]);
+
   const openCategory = (catId: string) => {
+    setActiveProduct(null);
+    setActiveCollection(null);
     setSelectedCat(catId);
     setSelectedSubcat("all");
     setTab("categories");
@@ -461,13 +1193,45 @@ export function StorefrontApp({
     setApplyingJob(null);
   };
 
-  // Exact 5 quick photo tiles from Screenshot 1: Eggs, Tea, Soft Drinks, Frozen, Coffee
-  const quickTiles = [
-    { label: lang === "bn" ? "ডিম" : "Eggs", img: getRealImage("egg"), catId: "dairy-eggs" },
-    { label: lang === "bn" ? "চা" : "Tea", img: getRealImage("tea_cup"), catId: "beverages" },
-    { label: lang === "bn" ? "কোমল পানীয়" : "Soft Drinks", img: getRealImage("soft_drink"), catId: "beverages" },
-    { label: lang === "bn" ? "ফ্রোজেন" : "Frozen", img: getRealImage("chicken"), catId: "meat-fish" },
-    { label: lang === "bn" ? "কফি" : "Coffee", img: getRealImage("coffee"), catId: "beverages" },
+  // Full 37 scrollable quick-category photo tiles (exact Shwapno homepage carousel order + tailored landing pages)
+  const quickTiles: QuickCollectionConfig[] = [
+    { slug: "eggs", label: "Eggs", labelBn: "ডিম", img: getRealImage("egg"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#FBBF24]", keywords: ["egg"] },
+    { slug: "tea", label: "Tea", labelBn: "চা", img: getRealImage("tea_black"), catId: "beverages", gradient: "bg-gradient-to-r from-[#065F46] via-[#047857] to-[#10B981]", keywords: ["tea", "ispahani", "taaza", "cha"] },
+    { slug: "soft-drinks", label: "Soft Drinks", labelBn: "কোমল পানীয়", img: getRealImage("soft_drink"), catId: "beverages", gradient: "bg-gradient-to-r from-[#C81010] via-[#EE1C25] to-[#F87171]", keywords: ["cola", "sprite", "pepsi", "7up", "mojo", "soft drink", "drink", "soda", "beverage"] },
+    { slug: "frozen", label: "Frozen", labelBn: "ফ্রোজেন", img: getRealImage("nuggets"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#38BDF8]", keywords: ["nugget", "paratha", "sausage", "meatball", "fries", "frozen", "chicken"] },
+    { slug: "coffee", label: "Coffee", labelBn: "কফি", img: getRealImage("coffee"), catId: "beverages", gradient: "bg-gradient-to-r from-[#3B1F0E] via-[#6B3E26] to-[#A16207]", keywords: ["coffee", "nescafe"] },
+    { slug: "ice-cream", label: "Ice Cream", labelBn: "আইসক্রিম", img: getRealImage("icecream"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#DB2777] via-[#EC4899] to-[#F472B6]", keywords: ["ice cream", "polar", "dairy", "milk"] },
+    { slug: "noodles", label: "Noodles", labelBn: "নুডলস", img: getRealImage("noodles"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]", keywords: ["noodle", "maggi", "pasta", "macaroni"] },
+    { slug: "biscuits", label: "Biscuits", labelBn: "বিস্কুট", img: getRealImage("biscuit"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#FBBF24]", keywords: ["biscuit", "cookie", "cracker", "haque"] },
+    { slug: "candy-chocolate", label: "Candy & Chocolate", labelBn: "ক্যান্ডি ও চকলেট", img: getRealImage("tile_chocolate"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#4A2511] via-[#78350F] to-[#B45309]", keywords: ["chocolate", "candy", "sweet", "biscuit"] },
+    { slug: "juice", label: "Juice", labelBn: "জুস", img: getRealImage("juice"), catId: "beverages", gradient: "bg-gradient-to-r from-[#EA580C] via-[#F59E0B] to-[#FDE047]", keywords: ["juice", "mango", "pran", "orange", "drink"] },
+    { slug: "cereals", label: "Cereals", labelBn: "সিরিয়াল", img: getRealImage("tile_cereal"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#5EEAD4]", keywords: ["cereal", "oat", "corn", "kellogg", "breakfast"] },
+    { slug: "chips-pretzels", label: "Chips & Pretzels", labelBn: "চিপস ও প্রিটজেল", img: getRealImage("chips"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#F97316]", keywords: ["chip", "chanachur", "ruchi", "crack", "snack", "pringles"] },
+    { slug: "sauces", label: "Sauces", labelBn: "সস", img: getRealImage("tile_sauces"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#EF4444]", keywords: ["sauce", "ketchup", "tomato", "chili"] },
+    { slug: "powder-milk", label: "Powder Milk", labelBn: "গুঁড়া দুধ", img: getRealImage("milk_powder"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#60A5FA]", keywords: ["powder milk", "dano", "red cow", "milk"] },
+    { slug: "breads", label: "Breads", labelBn: "পাউরুটি", img: getRealImage("bread"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#92400E] via-[#B45309] to-[#F59E0B]", keywords: ["bread", "bun", "cake", "bakery"] },
+    { slug: "yogurt", label: "Yogurt", labelBn: "দই", img: getRealImage("tile_yogurt"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#0E7490] via-[#06B6D4] to-[#67E8F9]", keywords: ["yogurt", "curd", "doi", "dairy", "milk"] },
+    { slug: "baking-needs", label: "Baking Needs", labelBn: "বেকিং সামগ্রী", img: getRealImage("tile_baking"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#FB923C]", keywords: ["atta", "flour", "suji", "sugar", "baking"] },
+    { slug: "butter", label: "Butter", labelBn: "মাখন", img: getRealImage("butter"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#CA8A04] via-[#EAB308] to-[#FDE047]", keywords: ["butter", "ghee", "aarong", "dairy"] },
+    { slug: "meat", label: "Meat", labelBn: "মাংস", img: getRealImage("beef"), catId: "meat-fish", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]", keywords: ["beef", "chicken", "mutton", "meat"] },
+    { slug: "fish", label: "Fish", labelBn: "মাছ", img: getRealImage("rui"), catId: "meat-fish", gradient: "bg-gradient-to-r from-[#047857] via-[#10B981] to-[#6EE7B7]", keywords: ["fish", "rui", "hilsa", "ilish"] },
+    { slug: "fresh-vegetables", label: "Fresh Vegetables", labelBn: "তাজা সবজি", img: getRealImage("banner_veg"), catId: "fresh-produce", gradient: "bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#4ADE80]", keywords: ["potato", "onion", "tomato", "eggplant", "cauliflower", "spinach", "cucumber", "chili", "garlic", "lime"] },
+    { slug: "oil", label: "Oil", labelBn: "তেল", img: getRealImage("oil_soya"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#B45309] via-[#EAB308] to-[#FDE047]", keywords: ["oil", "soyabean", "mustard", "rupchanda", "pusti"] },
+    { slug: "spices", label: "Spices", labelBn: "মসলা", img: getRealImage("banner_spices"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#9A3412] via-[#DC2626] to-[#F59E0B]", keywords: ["turmeric", "chili", "cumin", "coriander", "sesame", "radhuni", "masala", "spice"] },
+    { slug: "fresh-fruits", label: "Fresh Fruits", labelBn: "তাজা ফল", img: getRealImage("mango"), catId: "fresh-produce", gradient: "bg-gradient-to-r from-[#C2410C] via-[#F97316] to-[#FACC15]", keywords: ["mango", "lime", "fruit", "apple"] },
+    { slug: "salt-sugar", label: "Salt & Sugar", labelBn: "লবণ ও চিনি", img: getRealImage("salt"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#0369A1] via-[#0EA5E9] to-[#7DD3FC]", keywords: ["salt", "sugar", "stevia"] },
+    { slug: "honey", label: "Honey", labelBn: "মধু", img: getRealImage("honey"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#92400E] via-[#D97706] to-[#FBBF24]", keywords: ["honey", "dabur"] },
+    { slug: "liquid-milk", label: "Liquid & UHT Milk", labelBn: "তরল দুধ", img: getRealImage("milk"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#1E40AF] via-[#3B82F6] to-[#93C5FD]", keywords: ["milk", "aarong", "dairy"] },
+    { slug: "baby-food-care", label: "Baby Food & Care", labelBn: "বেবি ফুড ও কেয়ার", img: getRealImage("diaper"), catId: "baby-care", gradient: "bg-gradient-to-r from-[#0891B2] via-[#22D3EE] to-[#A5F3FC]", keywords: ["baby", "diaper", "twinkle", "savlon"] },
+    { slug: "shampoo", label: "Shampoo", labelBn: "শ্যাম্পু", img: getRealImage("shampoo"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#C084FC]", keywords: ["shampoo", "lafz", "tresemme", "dove"] },
+    { slug: "conditioners", label: "Conditioners", labelBn: "কন্ডিশনার", img: getRealImage("tile_conditioner"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#5EEAD4]", keywords: ["conditioner", "lotion", "serum", "cream", "vaseline"] },
+    { slug: "home-cleaning", label: "Home Cleaning", labelBn: "হোম ক্লিনিং", img: getRealImage("detergent"), catId: "household", gradient: "bg-gradient-to-r from-[#1D4ED8] via-[#0EA5E9] to-[#38BDF8]", keywords: ["detergent", "surf", "domex", "toilet", "clean", "vim", "mr. white"] },
+    { slug: "toys-sports", label: "Toys & Sports", labelBn: "টয়স ও স্পোর্টস", img: getRealImage("tile_toys"), catId: "all", gradient: "bg-gradient-to-r from-[#CA8A04] via-[#F59E0B] to-[#FDE047]", keywords: ["toy", "sport", "snack"] },
+    { slug: "fashion-lifestyle", label: "Fashion & Lifestyle", labelBn: "ফ্যাশন ও লাইফস্টাইল", img: getRealImage("tile_fashion"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#BE185D] via-[#EC4899] to-[#F9A8D4]", keywords: ["perfume", "deo", "lotion", "cream", "lux"] },
+    { slug: "sauces-pickles", label: "Sauces & Pickles", labelBn: "সস ও আচার", img: getRealImage("tile_pickles"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]", keywords: ["sauce", "pickle", "achar", "chili", "biryani", "haleem"] },
+    { slug: "atta-maida-suji", label: "Atta Maida & Suji", labelBn: "আটা ময়দা ও সুজি", img: getRealImage("atta"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#B45309] via-[#EA580C] to-[#FB923C]", keywords: ["atta", "maida", "suji", "rice", "dal"] },
+    { slug: "oral-care", label: "Oral Care", labelBn: "ওরাল কেয়ার", img: getRealImage("toothpaste"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#0284C7] via-[#06B6D4] to-[#22D3EE]", keywords: ["tooth", "pepsodent", "closeup", "colgate", "sensodyne"] },
+    { slug: "dishwashing", label: "Dishwashing", labelBn: "ডিশওয়াশিং", img: getRealImage("dishwash"), catId: "household", gradient: "bg-gradient-to-r from-[#15803D] via-[#22C55E] to-[#86EFAC]", keywords: ["dish", "vim", "liquid", "soap"] },
   ];
 
   // Exact Screenshot 1 sub-nav links
@@ -491,6 +1255,8 @@ export function StorefrontApp({
           <button
             type="button"
             onClick={() => {
+              setActiveProduct(null);
+              setActiveCollection(null);
               setTab("home");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
@@ -535,6 +1301,8 @@ export function StorefrontApp({
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && searchQuery.trim()) {
+                    setActiveProduct(null);
+                    setActiveCollection(null);
                     setSelectedCat("all");
                     setTab("categories");
                     setSearchOpen(false);
@@ -557,6 +1325,8 @@ export function StorefrontApp({
                 type="button"
                 onClick={() => {
                   if (searchQuery.trim()) {
+                    setActiveProduct(null);
+                    setActiveCollection(null);
                     setSelectedCat("all");
                     setTab("categories");
                     setSearchOpen(false);
@@ -687,29 +1457,23 @@ export function StorefrontApp({
               </button>
 
               {catDropdownOpen && (
-                <div
-                  role="menu"
-                  className="absolute left-0 top-full mt-0 w-[245px] bg-white border border-slate-200 rounded-b-md shadow-2xl z-[60] py-1 animate-pop-in"
-                >
-                  {SIDEBAR_ITEMS.map((item) => (
-                    <button
-                      key={item.label}
-                      role="menuitem"
-                      type="button"
-                      onClick={() => {
-                        setCatDropdownOpen(false);
-                        setMobileMenuOpen(false);
-                        openCategory(item.catId);
-                      }}
-                      className="w-full px-3.5 py-2.5 flex items-center justify-between text-[12.5px] font-medium text-slate-800 hover:bg-red-50/70 hover:text-[#EE1C25] border-b border-slate-100 last:border-b-0 transition-colors text-left"
-                    >
-                      <span className="flex items-center gap-2.5 truncate">
-                        {item.icon}
-                        <span className="truncate">{lang === "bn" ? item.labelBn : item.label}</span>
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    </button>
-                  ))}
+                <div className="absolute left-0 top-full mt-0 w-[235px] bg-white border border-slate-200 rounded-b-md shadow-2xl z-[60] animate-pop-in">
+                  <CategoryMegaMenu
+                    lang={lang}
+                    onSelect={(catId, targetTab) => {
+                      setCatDropdownOpen(false);
+                      setMobileMenuOpen(false);
+                      setSearchQuery("");
+                      setActiveProduct(null);
+                      setActiveCollection(null);
+                      if (targetTab) {
+                        setTab(targetTab);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      } else {
+                        openCategory(catId);
+                      }
+                    }}
+                  />
                 </div>
               )}
             </div>
@@ -721,12 +1485,14 @@ export function StorefrontApp({
                   key={lnk.label}
                   type="button"
                   onClick={() => {
+                    setActiveProduct(null);
+                    setActiveCollection(null);
                     lnk.action();
                     setMobileMenuOpen(false);
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   className={`transition-colors whitespace-nowrap ${
-                    tab === lnk.tabId ? "text-[#EE1C25] underline underline-offset-4 decoration-2" : "hover:text-[#EE1C25]"
+                    !activeProduct && !activeCollection && tab === lnk.tabId ? "text-[#EE1C25] underline underline-offset-4 decoration-2" : "hover:text-[#EE1C25]"
                   }`}
                 >
                   {lnk.label}
@@ -736,10 +1502,10 @@ export function StorefrontApp({
 
             {/* Far Right Utility Links */}
             <div className="hidden lg:flex items-center gap-4 ml-auto text-[11px] font-medium text-slate-600 shrink-0">
-              <button type="button" onClick={() => setTab("branches")} className="flex items-center gap-1 hover:text-[#EE1C25]">
+              <button type="button" onClick={() => { setActiveProduct(null); setActiveCollection(null); setTab("branches"); }} className="flex items-center gap-1 hover:text-[#EE1C25]">
                 <Store className="w-3.5 h-3.5" /> {lang === "bn" ? "আমাদের আউটলেট" : "Our outlets"}
               </button>
-              <button type="button" onClick={() => setTab("careers")} className="flex items-center gap-1 hover:text-[#EE1C25]">
+              <button type="button" onClick={() => { setActiveProduct(null); setActiveCollection(null); setTab("careers"); }} className="flex items-center gap-1 hover:text-[#EE1C25]">
                 <HelpCircle className="w-3.5 h-3.5" /> {lang === "bn" ? "হেল্প লাইন" : "Help line"}
               </button>
               {mode === "nextjs" && (
@@ -785,134 +1551,192 @@ export function StorefrontApp({
           MAIN CONTENT — PURE WHITE AIRY PAGE BACKGROUND
          ================================================================ */}
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-5 pt-3 pb-10 space-y-8 bg-white">
+        {activeProduct ? (
+          <ProductDetailView
+            product={activeProduct}
+            allProducts={activeProducts}
+            countdown={countdown}
+            deliveryLocation={deliveryLocation}
+            deliveryAreas={DELIVERY_AREAS}
+            onLocationChange={setDeliveryLocation}
+            onGoHome={() => {
+              setActiveProduct(null);
+              setActiveCollection(null);
+              setTab("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onOpenCategory={(catId) => {
+              setActiveProduct(null);
+              openCategory(catId);
+            }}
+            onSearchTag={(tag) => {
+              setActiveProduct(null);
+              setSearchQuery(tag);
+              setSelectedCat("all");
+              setTab("categories");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onSelectProduct={(p) => setActiveProduct(p)}
+          />
+        ) : activeCollection ? (
+          <QuickCategoryView
+            collection={activeCollection}
+            allProducts={activeProducts}
+            onGoHome={() => {
+              setActiveCollection(null);
+              setTab("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onSelectProduct={(p) => setActiveProduct(p)}
+          />
+        ) : (
+          <>
         {tab === "home" && (
           <>
             {/* ------------------------------------------------------------
                 SCREENSHOT 1: TWO-COLUMN HERO (Left Sidebar + Right Banner & 5 Tiles)
                ------------------------------------------------------------ */}
             <section className="grid lg:grid-cols-[230px_1fr] gap-4 items-start">
-              {/* Left Vertical Category Sidebar */}
-              <aside className="hidden lg:block bg-white border border-slate-100 rounded-md shadow-[0_2px_10px_rgba(15,23,42,0.04)] overflow-hidden">
-                <ul className="py-1">
-                  {SIDEBAR_ITEMS.map((item) => (
-                    <li key={item.label}>
-                      <button
-                        type="button"
-                        onClick={() => openCategory(item.catId)}
-                        className="w-full px-3 py-2 flex items-center justify-between text-[12px] font-medium text-slate-700 hover:bg-red-50/70 hover:text-[#EE1C25] transition-colors"
-                      >
-                        <span className="flex items-center gap-2.5 truncate">
-                          {item.icon}
-                          <span className="truncate">{lang === "bn" ? item.labelBn : item.label}</span>
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              {/* Left Vertical Category Sidebar (with 3-level hover flyout!) */}
+              <aside className="hidden lg:block relative z-30 bg-white border border-slate-100 rounded-md shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+                <CategoryMegaMenu
+                  lang={lang}
+                  onSelect={(catId, targetTab) => {
+                    setSearchQuery("");
+                    if (targetTab) {
+                      setTab(targetTab);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    } else {
+                      openCategory(catId);
+                    }
+                  }}
+                />
               </aside>
 
               {/* Right Column: Hero Slider + 5 Quick Photo Tiles */}
               <div className="flex flex-col gap-3.5 min-w-0">
-                {/* Main Hero Slider */}
-                {currentBanner && (
-                  <div className="relative rounded-md overflow-hidden h-[205px] sm:h-[250px] bg-slate-900 shadow-sm">
-                    <img
-                      src={getBannerImage(currentBanner.imageKey)}
-                      alt={currentBanner.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#0B2545]/85 via-[#0B2545]/45 to-transparent flex items-center">
-                      <div className="pl-10 pr-6 sm:pl-14 max-w-lg text-white space-y-2">
-                        <span className="inline-block text-[10px] font-black uppercase tracking-wider text-[#FFD400]">
-                          {lang === "bn" ? currentBanner.badgeBn : currentBanner.badge}
-                        </span>
-                        <h1 className="text-2xl sm:text-4xl font-black leading-[1.08] drop-shadow">
-                          {lang === "bn" ? currentBanner.titleBn : currentBanner.title}
-                        </h1>
-                        <p className="text-xs text-white/90 line-clamp-2 max-w-sm">
-                          {lang === "bn" ? currentBanner.subtitleBn : currentBanner.subtitle}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (currentBanner.targetCategoryId) openCategory(currentBanner.targetCategoryId);
-                            else setTab(currentBanner.targetTab || "deals");
-                          }}
-                          className="mt-1 px-5 py-1.5 rounded-full bg-[#39D353] hover:bg-emerald-500 text-slate-950 font-black text-xs uppercase shadow-md transition-colors"
-                        >
-                          {lang === "bn" ? currentBanner.ctaTextBn : currentBanner.ctaText}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Yellow Edge Prev/Next Buttons (Exact Screenshot 1!) */}
-                    <button
-                      type="button"
-                      onClick={() => setBannerIdx((i) => (i - 1 + activeBanners.length) % activeBanners.length)}
-                      aria-label="Previous banner"
-                      className="absolute left-0 top-1/2 -translate-y-1/2 w-6 h-7 bg-[#FFD400] hover:bg-amber-400 text-slate-900 rounded-r flex items-center justify-center shadow"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBannerIdx((i) => (i + 1) % activeBanners.length)}
-                      aria-label="Next banner"
-                      className="absolute right-0 top-1/2 -translate-y-1/2 w-6 h-7 bg-[#FFD400] hover:bg-amber-400 text-slate-900 rounded-l flex items-center justify-center shadow"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-
-                    {/* Bottom Dots (Active RED!) */}
-                    <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1.5">
-                      {activeBanners.map((b, i) => (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => setBannerIdx(i)}
-                          aria-label={`Banner slide ${i + 1}`}
-                          className={`w-2 h-2 rounded-full transition-colors ${
-                            i === bannerIdx % activeBanners.length ? "bg-[#EE1C25] scale-125" : "bg-white/55"
-                          }`}
+                {/* Main Hero Slider (7 pure full-artwork banners) */}
+                <div
+                  className="relative rounded-md overflow-hidden bg-slate-100 shadow-sm aspect-[4/1]"
+                  onMouseEnter={() => setHeroPaused(true)}
+                  onMouseLeave={() => setHeroPaused(false)}
+                >
+                  <div
+                    className="flex h-full transition-transform duration-500 ease-out"
+                    style={{ transform: `translateX(-${(bannerIdx % heroSlides.length) * 100}%)` }}
+                  >
+                    {heroSlides.map((slide) => (
+                      <button
+                        key={slide.key}
+                        type="button"
+                        onClick={() => {
+                          setTab(slide.targetTab);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        aria-label={slide.alt}
+                        className="min-w-full w-full h-full block shrink-0 focus:outline-none cursor-pointer"
+                      >
+                        <img
+                          src={getBannerImage(slide.key)}
+                          alt={slide.alt}
+                          className="w-full h-full block object-cover"
                         />
-                      ))}
-                    </div>
+                      </button>
+                    ))}
                   </div>
-                )}
 
-                {/* 5 Real-Photo Quick Tiles with Floating Rounded Yellow Pills */}
+                  {/* Yellow Edge Prev/Next Buttons */}
+                  <button
+                    type="button"
+                    onClick={() => setBannerIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
+                    aria-label="Previous banner"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 w-6 h-7 sm:w-7 sm:h-8 bg-[#FFD400] hover:bg-amber-400 text-slate-900 rounded-r flex items-center justify-center shadow z-10"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBannerIdx((i) => (i + 1) % heroSlides.length)}
+                    aria-label="Next banner"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 w-6 h-7 sm:w-7 sm:h-8 bg-[#FFD400] hover:bg-amber-400 text-slate-900 rounded-l flex items-center justify-center shadow z-10"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  {/* Bottom Pagination Dots (Active RED!) */}
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+                    {heroSlides.map((slide, i) => (
+                      <button
+                        key={slide.key}
+                        type="button"
+                        onClick={() => setBannerIdx(i)}
+                        aria-label={`Banner slide ${i + 1}: ${slide.alt}`}
+                        aria-current={i === bannerIdx % heroSlides.length ? "true" : undefined}
+                        className={`w-2 h-2 rounded-full transition-all shadow-sm ${
+                          i === bannerIdx % heroSlides.length ? "bg-[#EE1C25] scale-125" : "bg-white/80 hover:bg-white"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* 37 Scrollable Real-Photo Quick Tiles with Floating Rounded Yellow Pills */}
                 <div className="relative">
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                  <div
+                    ref={quickScrollRef}
+                    onScroll={updateQuickArrows}
+                    className="flex gap-3 overflow-x-auto scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1"
+                  >
                     {quickTiles.map((tile) => (
                       <button
-                        key={tile.label}
+                        key={tile.slug}
                         type="button"
-                        onClick={() => openCategory(tile.catId)}
-                        className="group relative pb-2.5 focus:outline-none"
+                        onClick={() => {
+                          setActiveProduct(null);
+                          setActiveCollection(tile);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="group relative pb-3 focus:outline-none shrink-0 snap-start w-[calc((100%-24px)/3)] sm:w-[calc((100%-48px)/5)]"
                       >
                         <div className="w-full aspect-square rounded-lg overflow-hidden border border-slate-100 shadow-sm bg-white">
                           <img
                             src={tile.img}
-                            alt={tile.label}
+                            alt={lang === "bn" ? tile.labelBn : tile.label}
+                            loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         </div>
                         {/* Floating rounded yellow pill overlapping bottom edge */}
-                        <span className="absolute bottom-0 left-2 right-2 bg-[#FFD400] group-hover:bg-amber-400 text-slate-900 text-[11px] font-bold py-1 rounded-full text-center shadow-sm transition-colors">
-                          {tile.label}
+                        <span className="absolute bottom-0 left-2 right-2 bg-[#FFD400] group-hover:bg-amber-400 text-slate-900 text-[11px] font-bold py-1.5 px-1 rounded-full text-center shadow-sm transition-colors truncate">
+                          {lang === "bn" ? tile.labelBn : tile.label}
                         </span>
                       </button>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openCategory("all")}
-                    aria-label="More categories"
-                    className="hidden sm:flex absolute -right-1 top-[44%] -translate-y-1/2 w-5 h-6 bg-[#FFD400] text-slate-900 rounded items-center justify-center shadow"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+
+                  {/* Yellow Left Scroll Button */}
+                  {quickCanPrev && (
+                    <button
+                      type="button"
+                      onClick={() => scrollQuickTiles(-1)}
+                      aria-label="Previous quick categories"
+                      className="flex absolute -left-2 top-[43%] -translate-y-1/2 w-6 h-7 bg-[#FFD400] hover:bg-amber-400 text-slate-900 rounded items-center justify-center shadow-md z-10"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                  )}
+
+                  {/* Yellow Right Scroll Button */}
+                  {quickCanNext && (
+                    <button
+                      type="button"
+                      onClick={() => scrollQuickTiles(1)}
+                      aria-label="Next quick categories"
+                      className="flex absolute -right-2 top-[43%] -translate-y-1/2 w-6 h-7 bg-[#FFD400] hover:bg-amber-400 text-slate-900 rounded items-center justify-center shadow-md z-10"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             </section>
@@ -1035,29 +1859,18 @@ export function StorefrontApp({
                 </div>
               </div>
 
-              {/* Right Tall "Special Savings! BIG SALE" Card */}
+              {/* Right Tall "Special Savings! BIG SALE" Card (Pure image) */}
               <button
                 type="button"
                 onClick={() => setTab("deals")}
-                className="relative rounded-md overflow-hidden border border-slate-200 bg-gradient-to-b from-[#FFFFFF] via-[#F8FAFC] to-[#E2F5EE] p-4 flex flex-col items-center justify-between text-center min-h-[260px] group shadow-sm"
+                aria-label="Special Savings Big Sale"
+                className="relative rounded-md overflow-hidden border border-slate-200 bg-white block min-h-[260px] group shadow-sm p-0"
               >
-                <div className="w-24 h-24 rounded-full bg-[#EE1C25] text-white flex flex-col items-center justify-center shadow-md -mt-1">
-                  <span className="text-[11px] font-black italic leading-none">Special</span>
-                  <span className="text-base font-black italic leading-tight">Savings!</span>
-                </div>
-
-                <div className="relative w-full h-32 rounded-lg overflow-hidden my-2">
-                  <img
-                    src={getBannerImage("banner_veg")}
-                    alt="Special Savings fresh bag"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
-
-                <div className="w-16 h-16 rounded-full bg-white border-2 border-slate-900 text-slate-900 flex flex-col items-center justify-center font-black leading-none shadow-sm">
-                  <span className="text-xs">BIG</span>
-                  <span className="text-[11px] text-[#EE1C25]">SALE</span>
-                </div>
+                <img
+                  src={getRealImage("special-savings")}
+                  alt="Special Savings"
+                  className="w-full h-full object-cover scale-[1.03] group-hover:scale-[1.06] transition-transform duration-300"
+                />
               </button>
             </section>
 
@@ -1068,25 +1881,14 @@ export function StorefrontApp({
               <button
                 type="button"
                 onClick={() => openCategory("personal-care")}
-                className="w-full relative rounded-md overflow-hidden h-[110px] sm:h-[135px] bg-gradient-to-r from-[#D9E2E0] via-[#EEF2F1] to-[#DCE4E2] flex items-center justify-between px-6 sm:px-14 text-left border border-slate-200/70 group"
+                aria-label="Himalaya Mega Deals"
+                className="w-full block rounded-md overflow-hidden border border-slate-200/70 bg-white group"
               >
-                <div className="flex items-center gap-6 sm:gap-10 z-10">
-                  <div className="hidden sm:block">
-                    <p className="text-xl sm:text-2xl font-black text-[#0F6C5D] tracking-tight leading-none">Shwapno</p>
-                    <p className="text-[9px] font-bold text-[#0F6C5D]/80 tracking-[0.25em] mt-1">SINCE 2008</p>
-                  </div>
-                  <div className="leading-[0.92]">
-                    <p className="text-3xl sm:text-5xl font-black text-[#F58220] tracking-tight">MEGA</p>
-                    <p className="text-2xl sm:text-4xl font-black text-[#0F6C5D] tracking-tight">DEALS</p>
-                  </div>
-                </div>
-                <div className="h-full w-44 sm:w-72 relative overflow-hidden rounded-l-full">
-                  <img
-                    src={getRealImage("shampoo")}
-                    alt="Mega Deals personal care"
-                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
-                  />
-                </div>
+                <img
+                  src={getRealImage("himalaya-megadeals")}
+                  alt="Himalaya Mega Deals"
+                  className="w-full h-auto block group-hover:scale-[1.01] transition-transform duration-300"
+                />
               </button>
 
               <div className="space-y-3">
@@ -1140,39 +1942,18 @@ export function StorefrontApp({
                 NEW SCREENSHOT: BEST DEALS! WIDE LIGHT-BLUE BANNER + 3 ROWS
                ------------------------------------------------------------ */}
             <section className="space-y-5">
-              {/* Bright Sky-Blue BEST DEALS! Banner */}
+              {/* Bright Sky-Blue BEST DEALS! Banner (Pure image) */}
               <button
                 type="button"
                 onClick={() => openCategory("household")}
-                className="w-full relative rounded-md overflow-hidden h-[112px] sm:h-[132px] bg-gradient-to-r from-[#CFEFFB] via-[#F2FBFF] to-[#CFEFFB] border border-sky-200/70 flex items-center justify-between px-4 sm:px-8 group"
+                aria-label="Best Deals"
+                className="w-full block rounded-md overflow-hidden border border-sky-200/60 bg-white group"
               >
-                {/* Left fanned real product photos */}
-                <div className="hidden md:flex items-end gap-2 h-full py-2.5 shrink-0">
-                  <img src={getRealImage("toilet_cleaner")} alt="" className="h-[88px] w-[72px] object-cover rounded-lg border-2 border-white shadow-md -rotate-6" />
-                  <img src={getRealImage("detergent")} alt="" className="h-[96px] w-[78px] object-cover rounded-lg border-2 border-white shadow-md rotate-3" />
-                  <img src={getRealImage("dishwash")} alt="" className="h-[82px] w-[68px] object-cover rounded-lg border-2 border-white shadow-md -rotate-3" />
-                </div>
-
-                {/* Center Bold BEST DEALS! Typography */}
-                <div className="flex-1 flex flex-col items-center justify-center text-center px-3">
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#F58220] text-white font-black text-base shadow-sm -rotate-12">%</span>
-                    <span className="text-3xl sm:text-5xl font-black tracking-tight text-[#0891B2] drop-shadow-[0_2px_0_rgba(255,255,255,0.9)]">
-                      BEST DEALS!
-                    </span>
-                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#F58220] text-white font-black text-base shadow-sm rotate-12">%</span>
-                  </div>
-                  <span className="text-[11px] font-bold text-slate-600 mt-0.5">
-                    {lang === "bn" ? "ইউনিলিভার ও পরিষ্কারক পণ্যে সেরা ছাড়" : "Save big on Unilever, Cleaning & Household Essentials"}
-                  </span>
-                </div>
-
-                {/* Right fanned real product photos */}
-                <div className="hidden md:flex items-end gap-2 h-full py-2.5 shrink-0">
-                  <img src={getRealImage("soap")} alt="" className="h-[82px] w-[68px] object-cover rounded-lg border-2 border-white shadow-md rotate-6" />
-                  <img src={getRealImage("tea_black")} alt="" className="h-[96px] w-[78px] object-cover rounded-lg border-2 border-white shadow-md -rotate-3" />
-                  <img src={getRealImage("shampoo")} alt="" className="h-[88px] w-[72px] object-cover rounded-lg border-2 border-white shadow-md rotate-6" />
-                </div>
+                <img
+                  src={getRealImage("home-best-deals")}
+                  alt="Best Deals"
+                  className="w-full h-auto block group-hover:scale-[1.01] transition-transform duration-300"
+                />
               </button>
 
               {/* UNILEVER WEEK */}
@@ -1366,27 +2147,18 @@ export function StorefrontApp({
 
               {/* HAPPY HOUR!!! (Flipped: Tall Promo LEFT + Slate-blue 5-Card Deal Panel RIGHT) */}
               <div className="grid lg:grid-cols-[235px_1fr] gap-3 items-stretch">
-                {/* Left Tall "Special Savings! BIG SALE" Card */}
+                {/* Left Tall "Special Savings! BIG SALE" Card (Pure image) */}
                 <button
                   type="button"
                   onClick={() => setTab("deals")}
-                  className="relative rounded-md overflow-hidden border border-slate-200 bg-gradient-to-b from-[#FFFFFF] via-[#F8FAFC] to-[#E2F5EE] p-4 flex flex-col items-center justify-between text-center min-h-[260px] group shadow-sm"
+                  aria-label="Happy Hour Special Savings"
+                  className="relative rounded-md overflow-hidden border border-slate-200 bg-white block min-h-[260px] group shadow-sm p-0"
                 >
-                  <div className="w-24 h-24 rounded-full bg-[#EE1C25] text-white flex flex-col items-center justify-center shadow-md -mt-1">
-                    <span className="text-[11px] font-black italic leading-none">Special</span>
-                    <span className="text-base font-black italic leading-tight">Savings!</span>
-                  </div>
-                  <div className="relative w-full h-32 rounded-lg overflow-hidden my-2">
-                    <img
-                      src={getBannerImage("banner_spices")}
-                      alt="Happy Hour Savings"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                  <div className="w-16 h-16 rounded-full bg-white border-2 border-slate-900 text-slate-900 flex flex-col items-center justify-center font-black leading-none shadow-sm">
-                    <span className="text-xs">BIG</span>
-                    <span className="text-[11px] text-[#EE1C25]">SALE</span>
-                  </div>
+                  <img
+                    src={getRealImage("special-savings1")}
+                    alt="Special Savings"
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                  />
                 </button>
 
                 {/* Right Slate-Blue Framed Deal Panel */}
@@ -1470,23 +2242,19 @@ export function StorefrontApp({
                 NEW SCREENSHOT: FRESH VEGETABLES + DAILY NECESSITIES + DIABETIC CORNER
                ------------------------------------------------------------ */}
             <section className="space-y-6">
-              {/* Rounded Bright Green "Fresh Vegetables" Banner + 6 Real Produce Cards */}
+              {/* Rounded Bright Green "Fresh Vegetables" Banner (Pure image) + 6 Real Produce Cards */}
               <div className="space-y-3">
                 <button
                   type="button"
                   onClick={() => openCategory("fresh-produce")}
-                  className="w-full relative rounded-2xl overflow-hidden h-[112px] sm:h-[132px] bg-gradient-to-r from-[#12892F] via-[#19A34A] to-[#0E7A29] flex items-center justify-between px-6 sm:px-12 shadow-md group text-left"
+                  aria-label="Fresh Vegetables"
+                  className="w-full block overflow-hidden bg-transparent group p-0"
                 >
-                  <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight drop-shadow-sm z-10">
-                    {lang === "bn" ? "তাজা শাকসবজি" : "Fresh Vegetables"}
-                  </h2>
-                  <div className="h-full w-48 sm:w-96 relative overflow-hidden rounded-l-full">
-                    <img
-                      src={getBannerImage("banner_veg")}
-                      alt="Fresh Vegetables"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
+                  <img
+                    src={getRealImage("fresh-vegetables")}
+                    alt="Fresh Vegetables"
+                    className="w-full h-auto block group-hover:scale-[1.01] transition-transform duration-300"
+                  />
                 </button>
 
                 <div className="relative">
@@ -1506,22 +2274,19 @@ export function StorefrontApp({
                 </div>
               </div>
 
-              {/* DAILY NECESSITIES Split Showcase (Left Photo Card + Right Tabbed 5-Card Panel) */}
+              {/* DAILY NECESSITIES Split Showcase (Pure image LEFT + Right Tabbed 5-Card Panel) */}
               <div className="grid lg:grid-cols-[235px_1fr] gap-3 items-stretch">
                 <button
                   type="button"
                   onClick={() => openCategory("snacks-bakery")}
-                  className="relative rounded-md overflow-hidden border border-slate-200 bg-slate-100 min-h-[260px] flex flex-col justify-end p-3 group shadow-sm"
+                  aria-label="Daily Necessities"
+                  className="relative rounded-md overflow-hidden border border-slate-200 bg-white block min-h-[260px] group shadow-sm p-0"
                 >
                   <img
-                    src={getRealImage("nuggets")}
+                    src={getRealImage("daily-necessitities")}
                     alt="Daily Necessities"
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                  <span className="relative z-10 w-full bg-[#FFD400] text-slate-950 font-black text-[11px] uppercase py-1.5 rounded-full text-center shadow">
-                    {lang === "bn" ? "দৈনন্দিন প্রয়োজনীয়" : "DAILY NECESSITIES"}
-                  </span>
                 </button>
 
                 <div className="border border-slate-200/80 rounded-md p-2.5 space-y-2.5 bg-white">
@@ -1588,48 +2353,34 @@ export function StorefrontApp({
                 FINAL SCREENSHOT: MEAT/FISH/ESSENTIALS + BRANDS + MONTHLY DEALS & COVERAGE
                ------------------------------------------------------------ */}
             <section className="space-y-6 pt-1">
-              {/* 1. Asymmetric 2-Column Collage: Stacked Fresh Meat/Fish + Stock Up On Essentials */}
-              <div className="grid lg:grid-cols-[380px_1fr] gap-3.5 items-stretch">
+              {/* 1. Asymmetric 2-Column Collage: Stacked Fresh Meat/Fish + Stock Up On Essentials (Pure images) */}
+              <div className="grid lg:grid-cols-[37fr_63fr] gap-3.5 items-stretch">
                 {/* Left stacked banners */}
-                <div className="flex flex-col gap-3.5">
+                <div className="flex flex-col gap-3.5 justify-between">
                   <button
                     type="button"
                     onClick={() => openCategory("meat-fish")}
-                    className="relative rounded-lg overflow-hidden h-[132px] bg-gradient-to-r from-[#FFCE00] via-[#FFD833] to-[#F5B700] flex items-center justify-between px-5 text-left shadow-sm group"
+                    aria-label="Fresh Meat"
+                    className="relative rounded-lg overflow-hidden block shadow-sm group p-0 bg-white flex-1"
                   >
-                    <div className="z-10 space-y-2">
-                      <h3 className="text-2xl font-black italic text-[#E31837] leading-none drop-shadow-[0_1px_0_#fff]">
-                        Fresh<br />Meat
-                      </h3>
-                      <span className="inline-block bg-[#E31837] text-white text-[10px] font-black px-3 py-1 rounded uppercase shadow">
-                        {t("shopNow", lang)}
-                      </span>
-                    </div>
                     <img
-                      src={getRealImage("beef")}
+                      src={getRealImage("fresh-meat")}
                       alt="Fresh Meat"
-                      className="w-44 h-full object-cover rounded-l-full border-l-4 border-white/60 group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover block group-hover:scale-[1.02] transition-transform duration-300"
                     />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => openCategory("meat-fish")}
-                    className="relative rounded-lg overflow-hidden h-[132px] bg-gradient-to-r from-[#5BE59F] via-[#7CF0B5] to-[#4ADE80] flex items-center justify-between px-5 text-right shadow-sm group"
+                    aria-label="Fresh Fish"
+                    className="relative rounded-lg overflow-hidden block shadow-sm group p-0 bg-white flex-1"
                   >
                     <img
-                      src={getRealImage("rui")}
+                      src={getRealImage("fresh-fish")}
                       alt="Fresh Fish"
-                      className="w-44 h-full object-cover rounded-r-full border-r-4 border-white/60 group-hover:scale-105 transition-transform duration-300 -ml-5"
+                      className="w-full h-full object-cover block group-hover:scale-[1.02] transition-transform duration-300"
                     />
-                    <div className="z-10 space-y-2">
-                      <h3 className="text-2xl font-black italic text-[#065F46] leading-none drop-shadow-[0_1px_0_#fff]">
-                        Fresh<br />Fish
-                      </h3>
-                      <span className="inline-block bg-[#065F46] text-white text-[10px] font-black px-3 py-1 rounded uppercase shadow">
-                        {t("shopNow", lang)}
-                      </span>
-                    </div>
                   </button>
                 </div>
 
@@ -1637,22 +2388,14 @@ export function StorefrontApp({
                 <button
                   type="button"
                   onClick={() => openCategory("rice-staples")}
-                  className="relative rounded-lg overflow-hidden min-h-[278px] bg-white border border-slate-200 flex flex-col sm:flex-row items-stretch text-left shadow-sm group"
+                  aria-label="Stock Up On Essentials"
+                  className="relative rounded-lg overflow-hidden block bg-white border border-slate-200 shadow-sm group p-0"
                 >
-                  <div className="sm:w-[42%] bg-gradient-to-br from-[#1B7A2B] to-[#0E5E1D] p-7 flex flex-col justify-center items-start gap-4 text-white z-10">
-                    <h3 className="text-2xl sm:text-3xl font-black leading-tight uppercase">
-                      {lang === "bn" ? "নিত্যপণ্য স্টক করুন" : "STOCK UP ON ESSENTIALS"}
-                    </h3>
-                    <span className="inline-block bg-[#EE1C25] hover:bg-[#B91C1C] text-white text-xs font-black px-6 py-2 rounded uppercase shadow-md">
-                      {t("shopNow", lang)}
-                    </span>
-                  </div>
-                  <div className="flex-1 bg-gradient-to-br from-slate-50 via-white to-amber-50/50 p-5 flex items-end justify-center gap-3">
-                    <img src={getRealImage("chili")} alt="Spices" className="h-32 w-24 object-cover rounded-lg shadow-md border-2 border-white -rotate-3 group-hover:scale-105 transition-transform" />
-                    <img src={getRealImage("dal_masoor")} alt="Dal" className="h-44 w-32 object-cover rounded-lg shadow-lg border-2 border-white z-10 group-hover:scale-105 transition-transform" />
-                    <img src={getRealImage("rice_nazir")} alt="Rice" className="h-36 w-28 object-cover rounded-lg shadow-md border-2 border-white rotate-3 group-hover:scale-105 transition-transform" />
-                    <img src={getRealImage("oil_soya")} alt="Oil" className="hidden xl:block h-32 w-24 object-cover rounded-lg shadow-md border-2 border-white -rotate-2 group-hover:scale-105 transition-transform" />
-                  </div>
+                  <img
+                    src={getRealImage("stock-up-on")}
+                    alt="Stock Up On Essentials"
+                    className="w-full h-full object-cover block group-hover:scale-[1.02] transition-transform duration-300"
+                  />
                 </button>
               </div>
 
@@ -1707,27 +2450,18 @@ export function StorefrontApp({
 
               {/* 3. Affordable Monthly Grocery Deals! + Shwapno Coverage area */}
               <div className="grid lg:grid-cols-[1fr_360px] gap-3.5 items-stretch">
-                {/* Left Monthly Deals Banner */}
+                {/* Left Monthly Deals Banner (Pure image) */}
                 <button
                   type="button"
                   onClick={() => setTab("offers")}
-                  className="relative rounded-lg overflow-hidden bg-gradient-to-r from-[#DCE8EE] via-[#F2F7F9] to-[#E8F1F5] border border-slate-200 min-h-[195px] p-6 sm:p-8 flex items-center justify-between text-left group"
+                  aria-label="Affordable Monthly Grocery Deals"
+                  className="relative rounded-lg overflow-hidden border border-slate-200 bg-white block group p-0"
                 >
-                  <div className="z-10 max-w-sm space-y-2">
-                    <h3 className="text-2xl sm:text-3xl font-black text-[#0F354D] leading-tight">
-                      {lang === "bn" ? "সাশ্রয়ী মাসিক বাজার অফার!" : "Affordable Monthly Grocery Deals!"}
-                    </h3>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <span className="bg-[#E31837] text-white text-[10px] font-black px-2 py-0.5 rounded uppercase -rotate-3">DEALS</span>
-                      <span className="bg-purple-600 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase rotate-2">OFFERS</span>
-                      <span className="bg-[#FFD400] text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase -rotate-2">SAVINGS</span>
-                    </div>
-                  </div>
-                  <div className="hidden sm:flex items-center gap-2 relative">
-                    <img src={getRealImage("tomato")} alt="Produce" className="w-24 h-24 object-cover rounded-full border-4 border-white shadow-md" />
-                    <img src={getRealImage("mango")} alt="Fruit" className="w-28 h-28 object-cover rounded-full border-4 border-white shadow-lg -ml-6 group-hover:scale-105 transition-transform" />
-                    <img src={getRealImage("egg")} alt="Eggs" className="w-20 h-20 object-cover rounded-full border-4 border-white shadow-md -ml-5" />
-                  </div>
+                  <img
+                    src={getRealImage("affordable-monthly")}
+                    alt="Affordable Monthly Grocery Deals"
+                    className="w-full h-full object-cover block group-hover:scale-[1.01] transition-transform duration-300"
+                  />
                 </button>
 
                 {/* Right Shwapno Coverage Area Card */}
@@ -1767,88 +2501,76 @@ export function StorefrontApp({
           </>
         )}
 
-        {/* ==================== CATEGORIES & FILTER TAB ==================== */}
-        {tab === "categories" && (
-          <section className="grid lg:grid-cols-[235px_1fr] gap-5 items-start">
-            <aside className="bg-white rounded-md border border-slate-200 p-4 space-y-4 lg:sticky lg:top-28">
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 mb-2.5">{t("categories", lang)}</h3>
-                <div className="space-y-1 max-h-80 overflow-y-auto pr-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCat("all");
-                      setSelectedSubcat("all");
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded text-xs font-bold flex items-center justify-between ${
-                      selectedCat === "all" ? "bg-[#EE1C25] text-white" : "text-slate-700 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span>🛒 {t("allCategories", lang)}</span>
-                    <span>{activeProducts.length}</span>
-                  </button>
-                  {db.categories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCat(cat.id);
-                        setSelectedSubcat("all");
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded text-xs font-bold flex items-center justify-between ${
-                        selectedCat === cat.id ? "bg-[#EE1C25] text-white" : "text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <span className="truncate">{cat.icon} {lang === "bn" ? cat.nameBn : cat.name}</span>
-                      <span>{activeProducts.filter((p) => p.categoryId === cat.id).length}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="border-t border-slate-100 pt-3">
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span>{lang === "bn" ? "সর্বোচ্চ মূল্য" : "Max Price"}</span>
-                  <span className="text-[#EE1C25]">{formatBDT(maxPriceFilter)}</span>
-                </div>
-                <input type="range" min={50} max={2500} step={50} value={maxPriceFilter} onChange={(e) => setMaxPriceFilter(Number(e.target.value))} className="w-full accent-[#EE1C25]" />
-              </div>
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input type="checkbox" checked={onlyInStock} onChange={(e) => setOnlyInStock(e.target.checked)} className="accent-[#EE1C25]" />
-                {lang === "bn" ? "শুধুমাত্র স্টকে থাকা পণ্য" : "In Stock Only"}
-              </label>
-            </aside>
-
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-md border border-slate-200">
-                <div>
-                  <h2 className="text-base font-black text-slate-900">
-                    {currentCatObj ? (lang === "bn" ? currentCatObj.nameBn : currentCatObj.name) : t("allCategories", lang)}
-                  </h2>
-                  <p className="text-xs text-slate-500">{filteredCatalog.length} {lang === "bn" ? "টি পণ্য" : "products found"}</p>
-                </div>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="px-3 py-1.5 rounded border border-slate-300 text-xs font-bold bg-white">
-                  <option value="featured">Sort: Bestselling</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                  <option value="rating">Top Rated</option>
-                </select>
-              </div>
-              {currentCatObj && currentCatObj.subcategories.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setSelectedSubcat("all")} className={`px-3 py-1 rounded-full text-xs font-bold border ${selectedSubcat === "all" ? "bg-[#EE1C25] text-white border-[#EE1C25]" : "bg-white border-slate-200"}`}>All</button>
-                  {currentCatObj.subcategories.map((sub) => (
-                    <button key={sub.id} type="button" onClick={() => setSelectedSubcat(sub.name)} className={`px-3 py-1 rounded-full text-xs font-bold border ${selectedSubcat === sub.name ? "bg-[#EE1C25] text-white border-[#EE1C25]" : "bg-white border-slate-200"}`}>
-                      {lang === "bn" ? sub.nameBn : sub.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                {filteredCatalog.map((p) => <ProductCard key={p.id} product={p} onSelect={setActiveProduct} />)}
-              </div>
-            </div>
-          </section>
-        )}
+        {/* ==================== CATEGORIES & FILTER TAB (Exact Shwapno Sticky Filter Sidebar!) ==================== */}
+        {tab === "categories" && (() => {
+          const catGradients: Record<string, string> = {
+            "fresh-produce": "bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#4ADE80]",
+            "rice-staples": "bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#FBBF24]",
+            "meat-fish": "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]",
+            "dairy-eggs": "bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#60A5FA]",
+            "spices-sauces": "bg-gradient-to-r from-[#9A3412] via-[#DC2626] to-[#F59E0B]",
+            beverages: "bg-gradient-to-r from-[#C81010] via-[#EE1C25] to-[#F87171]",
+            "snacks-bakery": "bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]",
+            "personal-care": "bg-gradient-to-r from-[#BE185D] via-[#EC4899] to-[#F472B6]",
+            household: "bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#38BDF8]",
+            "baby-care": "bg-gradient-to-r from-[#0891B2] via-[#06B6D4] to-[#67E8F9]",
+          };
+          const catImages: Record<string, string> = {
+            "fresh-produce": getRealImage("banner_veg"),
+            "rice-staples": getRealImage("rice_miniket"),
+            "meat-fish": getRealImage("beef"),
+            "dairy-eggs": getRealImage("milk"),
+            "spices-sauces": getRealImage("banner_spices"),
+            beverages: getRealImage("soft_drink"),
+            "snacks-bakery": getRealImage("biscuit"),
+            "personal-care": getRealImage("shampoo"),
+            household: getRealImage("detergent"),
+            "baby-care": getRealImage("diaper"),
+          };
+          const catMatches = activeProducts.filter((p) => {
+            if (selectedCat !== "all" && p.categoryId !== selectedCat) return false;
+            if (searchQuery.trim()) {
+              const q = searchQuery.trim().toLowerCase();
+              return `${p.name} ${p.nameBn} ${p.brand} ${p.subcategory} ${p.tags.join(" ")}`.toLowerCase().includes(q);
+            }
+            return true;
+          });
+          const label = searchQuery.trim()
+            ? `Search: "${searchQuery.trim()}"`
+            : currentCatObj
+            ? currentCatObj.name
+            : "All Categories";
+          const labelBn = searchQuery.trim()
+            ? `খোঁজা হয়েছে: "${searchQuery.trim()}"`
+            : currentCatObj
+            ? currentCatObj.nameBn
+            : "সকল ক্যাটাগরি";
+          return (
+            <QuickCategoryView
+              collection={{
+                slug: `cat-${selectedCat}-${searchQuery.trim()}`,
+                label,
+                labelBn,
+                img: catImages[selectedCat] || getRealImage("banner_deals"),
+                catId: selectedCat,
+                gradient: catGradients[selectedCat] || "bg-gradient-to-r from-[#C81010] via-[#EE1C25] to-[#F59E0B]",
+                keywords: [],
+              }}
+              allProducts={activeProducts}
+              overrideProducts={catMatches}
+              subcategories={currentCatObj?.subcategories}
+              hideBanner={Boolean(searchQuery.trim())}
+              onGoHome={() => {
+                setActiveProduct(null);
+                setActiveCollection(null);
+                setSearchQuery("");
+                setTab("home");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onSelectProduct={(p) => setActiveProduct(p)}
+            />
+          );
+        })()}
 
         {/* ==================== TODAY'S DEALS / GREAT DEALS PAGE (Full Banner Images Only) ==================== */}
         {tab === "deals" && (
@@ -2385,6 +3107,8 @@ export function StorefrontApp({
             </div>
           </section>
         )}
+          </>
+        )}
       </main>
 
       {/* Exact Shwapno Light-Gray Footer */}
@@ -2479,7 +3203,6 @@ export function StorefrontApp({
       <WishlistDrawer open={wishlistOpen} onClose={() => setWishlistOpen(false)} onSelectProduct={setActiveProduct} />
       <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} onOrderPlaced={(order) => { setTrackOrderId(order.id); setTrackOpen(true); }} />
       <OrderTrackingModal open={trackOpen} onClose={() => setTrackOpen(false)} initialOrderId={trackOrderId} />
-      <ProductDetailModal product={activeProduct} onClose={() => setActiveProduct(null)} />
       <ChatbotWidget onSelectProduct={setActiveProduct} />
     </div>
   );
