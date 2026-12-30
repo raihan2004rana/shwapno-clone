@@ -11,6 +11,7 @@ export interface QuickCollectionConfig {
   label: string;
   labelBn: string;
   img: string;
+  heroBanner?: string;
   catId: string;
   gradient: string;
   keywords: string[];
@@ -169,32 +170,42 @@ export function QuickCategoryView({
         <div className="hidden sm:block w-16" />
       </div>
 
-      {/* Rounded Full-Width Gradient Category Banner (Exact Screenshot Style) */}
+      {/* Rounded Full-Width Category Hero Banner (Pure Official Banner Artwork!) */}
       {!hideBanner && (
-        <div
-          className={`relative w-full rounded-2xl overflow-hidden min-h-[125px] sm:min-h-[150px] flex items-center justify-between px-6 sm:px-14 shadow-sm ${collection.gradient}`}
-        >
-          {/* Subtle glossy highlight */}
-          <div className="pointer-events-none absolute -top-12 -left-10 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
-
-          <div className="relative z-10 py-6 max-w-[60%]">
-            <p className="text-3xl sm:text-5xl text-white tracking-tight leading-none drop-shadow-sm">
-              <span className="font-black">{firstWord}</span>
-              {restWords && <span className="font-normal"> {restWords}</span>}
-            </p>
+        collection.heroBanner ? (
+          <div className="w-full overflow-hidden bg-transparent">
+            <img
+              src={collection.heroBanner}
+              alt={displayTitle}
+              className="w-full h-auto block"
+            />
           </div>
+        ) : (
+          <div
+            className={`relative w-full rounded-2xl overflow-hidden min-h-[125px] sm:min-h-[150px] flex items-center justify-between px-6 sm:px-14 shadow-sm ${collection.gradient}`}
+          >
+            {/* Subtle glossy highlight */}
+            <div className="pointer-events-none absolute -top-12 -left-10 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
 
-          {/* Right Crisp Real Photo */}
-          <div className="relative z-10 h-[115px] sm:h-[145px] w-[140px] sm:w-[240px] shrink-0 flex items-center justify-end py-2">
-            <div className="w-full h-full rounded-xl overflow-hidden bg-white/95 shadow-xl border-2 border-white/80">
-              <img
-                src={collection.img}
-                alt={displayTitle}
-                className="w-full h-full object-cover"
-              />
+            <div className="relative z-10 py-6 max-w-[60%]">
+              <p className="text-3xl sm:text-5xl text-white tracking-tight leading-none drop-shadow-sm">
+                <span className="font-black">{firstWord}</span>
+                {restWords && <span className="font-normal"> {restWords}</span>}
+              </p>
+            </div>
+
+            {/* Right Crisp Real Photo */}
+            <div className="relative z-10 h-[115px] sm:h-[145px] w-[140px] sm:w-[240px] shrink-0 flex items-center justify-end py-2">
+              <div className="w-full h-full rounded-xl overflow-hidden bg-white/95 shadow-xl border-2 border-white/80">
+                <img
+                  src={collection.img}
+                  alt={displayTitle}
+                  className="w-full h-full object-cover"
+                />
+              </div>
             </div>
           </div>
-        </div>
+        )
       )}
 
       {/* Main Content: Left Filter Sidebar + Right Sort Bar & 5-Col Product Grid */}

@@ -13,7 +13,6 @@ import {
   Headphones,
   Heart,
   HelpCircle,
-  MapPin,
   Menu,
   Phone,
   Search,
@@ -39,6 +38,7 @@ import { CheckoutModal } from "./CheckoutModal";
 import { OrderTrackingModal } from "./OrderTrackingModal";
 import { ProductDetailView } from "./ProductDetailView";
 import { QuickCategoryView, QuickCollectionConfig } from "./QuickCategoryView";
+import { OutletsPageView } from "./OutletsPageView";
 import { ChatbotWidget } from "./ChatbotWidget";
 import { FREE_DELIVERY_THRESHOLD, useStore } from "./StoreProvider";
 
@@ -878,6 +878,18 @@ export function StorefrontApp({
   const catDropdownRef = useRef<HTMLDivElement>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
+  // Startup Promo Popup (popup1.webp & popup2.webp)
+  const promoSlides = useMemo(
+    (): Array<{ key: string; alt: string; targetTab: StorefrontTab }> => [
+      { key: "popup1", alt: "Super Saver Monthly Grocery - SAVE8 / SAVE10", targetTab: "offers" },
+      { key: "popup2", alt: "Himalaya 2027 New Year Sale - Up to 50% Off", targetTab: "winter" },
+    ],
+    []
+  );
+  const [promoOpen, setPromoOpen] = useState<boolean>(initialTab === "home" && !initialProductId);
+  const [promoIdx, setPromoIdx] = useState(0);
+  const [promoPaused, setPromoPaused] = useState(false);
+
   // Careers apply modal
   const [applyingJob, setApplyingJob] = useState<JobPosting | null>(null);
   const [appForm, setAppForm] = useState({ fullName: "", phone: "", email: "", experience: "", message: "" });
@@ -900,6 +912,14 @@ export function StorefrontApp({
   }, [heroSlides.length, heroPaused]);
 
   useEffect(() => {
+    if (!promoOpen || promoPaused || promoSlides.length <= 1) return;
+    const id = window.setInterval(() => {
+      setPromoIdx((i) => (i + 1) % promoSlides.length);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [promoOpen, promoPaused, promoSlides.length]);
+
+  useEffect(() => {
     updateQuickArrows();
     window.addEventListener("resize", updateQuickArrows);
     return () => window.removeEventListener("resize", updateQuickArrows);
@@ -915,7 +935,10 @@ export function StorefrontApp({
       }
     };
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setCatDropdownOpen(false);
+      if (ev.key === "Escape") {
+        setCatDropdownOpen(false);
+        setPromoOpen(false);
+      }
     };
     document.addEventListener("mousedown", onClickOutside);
     document.addEventListener("keydown", onKeyDown);
@@ -1193,45 +1216,45 @@ export function StorefrontApp({
     setApplyingJob(null);
   };
 
-  // Full 37 scrollable quick-category photo tiles (exact Shwapno homepage carousel order + tailored landing pages)
+  // Full scrollable quick-category photo tiles (exact Shwapno homepage carousel order + official hero banners!)
   const quickTiles: QuickCollectionConfig[] = [
-    { slug: "eggs", label: "Eggs", labelBn: "ডিম", img: getRealImage("egg"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#FBBF24]", keywords: ["egg"] },
-    { slug: "tea", label: "Tea", labelBn: "চা", img: getRealImage("tea_black"), catId: "beverages", gradient: "bg-gradient-to-r from-[#065F46] via-[#047857] to-[#10B981]", keywords: ["tea", "ispahani", "taaza", "cha"] },
-    { slug: "soft-drinks", label: "Soft Drinks", labelBn: "কোমল পানীয়", img: getRealImage("soft_drink"), catId: "beverages", gradient: "bg-gradient-to-r from-[#C81010] via-[#EE1C25] to-[#F87171]", keywords: ["cola", "sprite", "pepsi", "7up", "mojo", "soft drink", "drink", "soda", "beverage"] },
-    { slug: "frozen", label: "Frozen", labelBn: "ফ্রোজেন", img: getRealImage("nuggets"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#38BDF8]", keywords: ["nugget", "paratha", "sausage", "meatball", "fries", "frozen", "chicken"] },
-    { slug: "coffee", label: "Coffee", labelBn: "কফি", img: getRealImage("coffee"), catId: "beverages", gradient: "bg-gradient-to-r from-[#3B1F0E] via-[#6B3E26] to-[#A16207]", keywords: ["coffee", "nescafe"] },
-    { slug: "ice-cream", label: "Ice Cream", labelBn: "আইসক্রিম", img: getRealImage("icecream"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#DB2777] via-[#EC4899] to-[#F472B6]", keywords: ["ice cream", "polar", "dairy", "milk"] },
-    { slug: "noodles", label: "Noodles", labelBn: "নুডলস", img: getRealImage("noodles"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]", keywords: ["noodle", "maggi", "pasta", "macaroni"] },
-    { slug: "biscuits", label: "Biscuits", labelBn: "বিস্কুট", img: getRealImage("biscuit"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#FBBF24]", keywords: ["biscuit", "cookie", "cracker", "haque"] },
-    { slug: "candy-chocolate", label: "Candy & Chocolate", labelBn: "ক্যান্ডি ও চকলেট", img: getRealImage("tile_chocolate"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#4A2511] via-[#78350F] to-[#B45309]", keywords: ["chocolate", "candy", "sweet", "biscuit"] },
-    { slug: "juice", label: "Juice", labelBn: "জুস", img: getRealImage("juice"), catId: "beverages", gradient: "bg-gradient-to-r from-[#EA580C] via-[#F59E0B] to-[#FDE047]", keywords: ["juice", "mango", "pran", "orange", "drink"] },
-    { slug: "cereals", label: "Cereals", labelBn: "সিরিয়াল", img: getRealImage("tile_cereal"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#5EEAD4]", keywords: ["cereal", "oat", "corn", "kellogg", "breakfast"] },
-    { slug: "chips-pretzels", label: "Chips & Pretzels", labelBn: "চিপস ও প্রিটজেল", img: getRealImage("chips"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#F97316]", keywords: ["chip", "chanachur", "ruchi", "crack", "snack", "pringles"] },
-    { slug: "sauces", label: "Sauces", labelBn: "সস", img: getRealImage("tile_sauces"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#EF4444]", keywords: ["sauce", "ketchup", "tomato", "chili"] },
-    { slug: "powder-milk", label: "Powder Milk", labelBn: "গুঁড়া দুধ", img: getRealImage("milk_powder"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#60A5FA]", keywords: ["powder milk", "dano", "red cow", "milk"] },
-    { slug: "breads", label: "Breads", labelBn: "পাউরুটি", img: getRealImage("bread"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#92400E] via-[#B45309] to-[#F59E0B]", keywords: ["bread", "bun", "cake", "bakery"] },
-    { slug: "yogurt", label: "Yogurt", labelBn: "দই", img: getRealImage("tile_yogurt"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#0E7490] via-[#06B6D4] to-[#67E8F9]", keywords: ["yogurt", "curd", "doi", "dairy", "milk"] },
-    { slug: "baking-needs", label: "Baking Needs", labelBn: "বেকিং সামগ্রী", img: getRealImage("tile_baking"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#FB923C]", keywords: ["atta", "flour", "suji", "sugar", "baking"] },
-    { slug: "butter", label: "Butter", labelBn: "মাখন", img: getRealImage("butter"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#CA8A04] via-[#EAB308] to-[#FDE047]", keywords: ["butter", "ghee", "aarong", "dairy"] },
-    { slug: "meat", label: "Meat", labelBn: "মাংস", img: getRealImage("beef"), catId: "meat-fish", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]", keywords: ["beef", "chicken", "mutton", "meat"] },
-    { slug: "fish", label: "Fish", labelBn: "মাছ", img: getRealImage("rui"), catId: "meat-fish", gradient: "bg-gradient-to-r from-[#047857] via-[#10B981] to-[#6EE7B7]", keywords: ["fish", "rui", "hilsa", "ilish"] },
-    { slug: "fresh-vegetables", label: "Fresh Vegetables", labelBn: "তাজা সবজি", img: getRealImage("banner_veg"), catId: "fresh-produce", gradient: "bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#4ADE80]", keywords: ["potato", "onion", "tomato", "eggplant", "cauliflower", "spinach", "cucumber", "chili", "garlic", "lime"] },
-    { slug: "oil", label: "Oil", labelBn: "তেল", img: getRealImage("oil_soya"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#B45309] via-[#EAB308] to-[#FDE047]", keywords: ["oil", "soyabean", "mustard", "rupchanda", "pusti"] },
-    { slug: "spices", label: "Spices", labelBn: "মসলা", img: getRealImage("banner_spices"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#9A3412] via-[#DC2626] to-[#F59E0B]", keywords: ["turmeric", "chili", "cumin", "coriander", "sesame", "radhuni", "masala", "spice"] },
-    { slug: "fresh-fruits", label: "Fresh Fruits", labelBn: "তাজা ফল", img: getRealImage("mango"), catId: "fresh-produce", gradient: "bg-gradient-to-r from-[#C2410C] via-[#F97316] to-[#FACC15]", keywords: ["mango", "lime", "fruit", "apple"] },
-    { slug: "salt-sugar", label: "Salt & Sugar", labelBn: "লবণ ও চিনি", img: getRealImage("salt"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#0369A1] via-[#0EA5E9] to-[#7DD3FC]", keywords: ["salt", "sugar", "stevia"] },
-    { slug: "honey", label: "Honey", labelBn: "মধু", img: getRealImage("honey"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#92400E] via-[#D97706] to-[#FBBF24]", keywords: ["honey", "dabur"] },
-    { slug: "liquid-milk", label: "Liquid & UHT Milk", labelBn: "তরল দুধ", img: getRealImage("milk"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#1E40AF] via-[#3B82F6] to-[#93C5FD]", keywords: ["milk", "aarong", "dairy"] },
-    { slug: "baby-food-care", label: "Baby Food & Care", labelBn: "বেবি ফুড ও কেয়ার", img: getRealImage("diaper"), catId: "baby-care", gradient: "bg-gradient-to-r from-[#0891B2] via-[#22D3EE] to-[#A5F3FC]", keywords: ["baby", "diaper", "twinkle", "savlon"] },
-    { slug: "shampoo", label: "Shampoo", labelBn: "শ্যাম্পু", img: getRealImage("shampoo"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#C084FC]", keywords: ["shampoo", "lafz", "tresemme", "dove"] },
-    { slug: "conditioners", label: "Conditioners", labelBn: "কন্ডিশনার", img: getRealImage("tile_conditioner"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#5EEAD4]", keywords: ["conditioner", "lotion", "serum", "cream", "vaseline"] },
-    { slug: "home-cleaning", label: "Home Cleaning", labelBn: "হোম ক্লিনিং", img: getRealImage("detergent"), catId: "household", gradient: "bg-gradient-to-r from-[#1D4ED8] via-[#0EA5E9] to-[#38BDF8]", keywords: ["detergent", "surf", "domex", "toilet", "clean", "vim", "mr. white"] },
-    { slug: "toys-sports", label: "Toys & Sports", labelBn: "টয়স ও স্পোর্টস", img: getRealImage("tile_toys"), catId: "all", gradient: "bg-gradient-to-r from-[#CA8A04] via-[#F59E0B] to-[#FDE047]", keywords: ["toy", "sport", "snack"] },
-    { slug: "fashion-lifestyle", label: "Fashion & Lifestyle", labelBn: "ফ্যাশন ও লাইফস্টাইল", img: getRealImage("tile_fashion"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#BE185D] via-[#EC4899] to-[#F9A8D4]", keywords: ["perfume", "deo", "lotion", "cream", "lux"] },
-    { slug: "sauces-pickles", label: "Sauces & Pickles", labelBn: "সস ও আচার", img: getRealImage("tile_pickles"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]", keywords: ["sauce", "pickle", "achar", "chili", "biryani", "haleem"] },
-    { slug: "atta-maida-suji", label: "Atta Maida & Suji", labelBn: "আটা ময়দা ও সুজি", img: getRealImage("atta"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#B45309] via-[#EA580C] to-[#FB923C]", keywords: ["atta", "maida", "suji", "rice", "dal"] },
+    { slug: "eggs", label: "Eggs", labelBn: "ডিম", img: getRealImage("egg"), heroBanner: getRealImage("eggs-hero"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#D97706] via-[#F59E0B] to-[#FBBF24]", keywords: ["egg"] },
+    { slug: "tea", label: "Tea", labelBn: "চা", img: getRealImage("tea_black"), heroBanner: getRealImage("tea-hero"), catId: "beverages", gradient: "bg-gradient-to-r from-[#065F46] via-[#047857] to-[#10B981]", keywords: ["tea", "ispahani", "taaza", "cha"] },
+    { slug: "soft-drinks", label: "Soft Drinks", labelBn: "কোমল পানীয়", img: getRealImage("soft_drink"), heroBanner: getRealImage("colddrinks-hero"), catId: "beverages", gradient: "bg-gradient-to-r from-[#C81010] via-[#EE1C25] to-[#F87171]", keywords: ["cola", "sprite", "pepsi", "7up", "mojo", "soft drink", "drink", "soda", "beverage"] },
+    { slug: "frozen", label: "Frozen", labelBn: "ফ্রোজেন", img: getRealImage("nuggets"), heroBanner: getRealImage("frozen-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#38BDF8]", keywords: ["nugget", "paratha", "sausage", "meatball", "fries", "frozen", "chicken"] },
+    { slug: "coffee", label: "Coffee", labelBn: "কফি", img: getRealImage("coffee"), heroBanner: getRealImage("coffee-hero"), catId: "beverages", gradient: "bg-gradient-to-r from-[#3B1F0E] via-[#6B3E26] to-[#A16207]", keywords: ["coffee", "nescafe"] },
+    { slug: "ice-cream", label: "Ice Cream", labelBn: "আইসক্রিম", img: getRealImage("icecream"), heroBanner: getRealImage("icecream-hero"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#DB2777] via-[#EC4899] to-[#F472B6]", keywords: ["ice cream", "polar", "dairy", "milk"] },
+    { slug: "noodles", label: "Noodles", labelBn: "নুডলস", img: getRealImage("noodles"), heroBanner: getRealImage("noodles-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C]", keywords: ["noodle", "maggi", "pasta", "macaroni"] },
+    { slug: "biscuits", label: "Biscuits", labelBn: "বিস্কুট", img: getRealImage("biscuit"), heroBanner: getRealImage("biscuits-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#FBBF24]", keywords: ["biscuit", "cookie", "cracker", "haque"] },
+    { slug: "candy-chocolate", label: "Candy & Chocolate", labelBn: "ক্যান্ডি ও চকলেট", img: getRealImage("tile_chocolate"), heroBanner: getRealImage("chocolate"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#4A2511] via-[#78350F] to-[#B45309]", keywords: ["chocolate", "candy", "sweet", "biscuit"] },
+    { slug: "juice", label: "Juice", labelBn: "জুস", img: getRealImage("juice"), heroBanner: getRealImage("juice-hero"), catId: "beverages", gradient: "bg-gradient-to-r from-[#EA580C] via-[#F59E0B] to-[#FDE047]", keywords: ["juice", "mango", "pran", "orange", "drink"] },
+    { slug: "cereals", label: "Cereals", labelBn: "সিরিয়াল", img: getRealImage("tile_cereal"), heroBanner: getRealImage("cereals-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#5EEAD4]", keywords: ["cereal", "oat", "corn", "kellogg", "breakfast"] },
+    { slug: "chips-pretzels", label: "Chips & Pretzels", labelBn: "চিপস ও প্রিটজেল", img: getRealImage("chips"), heroBanner: getRealImage("chips&pretzels-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#F97316]", keywords: ["chip", "chanachur", "ruchi", "crack", "snack", "pringles"] },
+    { slug: "sauces", label: "Sauces", labelBn: "সস", img: getRealImage("tile_sauces"), heroBanner: getRealImage("sauces-hero"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#EF4444]", keywords: ["sauce", "ketchup", "tomato", "chili"] },
+    { slug: "powder-milk", label: "Powder Milk", labelBn: "গুঁড়া দুধ", img: getRealImage("milk_powder"), heroBanner: getRealImage("powdermilk-hero"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#60A5FA]", keywords: ["powder milk", "dano", "red cow", "milk"] },
+    { slug: "breads", label: "Breads", labelBn: "পাউরুটি", img: getRealImage("bread"), heroBanner: getRealImage("bread-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#92400E] via-[#B45309] to-[#F59E0B]", keywords: ["bread", "bun", "cake", "bakery"] },
+    { slug: "yogurt", label: "Yogurt", labelBn: "দই", img: getRealImage("tile_yogurt"), heroBanner: getRealImage("yogurt-hero"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#0E7490] via-[#06B6D4] to-[#67E8F9]", keywords: ["yogurt", "curd", "doi", "dairy", "milk"] },
+    { slug: "baking-needs", label: "Baking Needs", labelBn: "বেকিং সামগ্রী", img: getRealImage("tile_baking"), heroBanner: getRealImage("bsakingneeds-hero"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#FB923C]", keywords: ["atta", "flour", "suji", "sugar", "baking"] },
+    { slug: "butter", label: "Butter", labelBn: "মাখন", img: getRealImage("butter"), heroBanner: getRealImage("butter-hero"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#CA8A04] via-[#EAB308] to-[#FDE047]", keywords: ["butter", "ghee", "aarong", "dairy"] },
+    { slug: "meat", label: "Meat", labelBn: "মাংস", img: getRealImage("beef"), heroBanner: getRealImage("meat-hero"), catId: "meat-fish", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]", keywords: ["beef", "chicken", "mutton", "meat"] },
+    { slug: "fish", label: "Fish", labelBn: "মাছ", img: getRealImage("rui"), heroBanner: getRealImage("fish-hero"), catId: "meat-fish", gradient: "bg-gradient-to-r from-[#047857] via-[#10B981] to-[#6EE7B7]", keywords: ["fish", "rui", "hilsa", "ilish"] },
+    { slug: "fresh-vegetables", label: "Fresh Vegetables", labelBn: "তাজা সবজি", img: getRealImage("banner_veg"), heroBanner: getRealImage("freshvegetables-hero"), catId: "fresh-produce", gradient: "bg-gradient-to-r from-[#15803D] via-[#16A34A] to-[#4ADE80]", keywords: ["potato", "onion", "tomato", "eggplant", "cauliflower", "spinach", "cucumber", "chili", "garlic", "lime"] },
+    { slug: "oil", label: "Oil", labelBn: "তেল", img: getRealImage("oil_soya"), heroBanner: getRealImage("oil-hero"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#B45309] via-[#EAB308] to-[#FDE047]", keywords: ["oil", "soyabean", "mustard", "rupchanda", "pusti"] },
+    { slug: "spices", label: "Spices", labelBn: "মসলা", img: getRealImage("banner_spices"), heroBanner: getRealImage("spices-hero"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#9A3412] via-[#DC2626] to-[#F59E0B]", keywords: ["turmeric", "chili", "cumin", "coriander", "sesame", "radhuni", "masala", "spice"] },
+    { slug: "fresh-fruits", label: "Fresh Fruits", labelBn: "তাজা ফল", img: getRealImage("mango"), heroBanner: getRealImage("freshfruits-hero"), catId: "fresh-produce", gradient: "bg-gradient-to-r from-[#C2410C] via-[#F97316] to-[#FACC15]", keywords: ["mango", "lime", "fruit", "apple"] },
+    { slug: "salt-sugar", label: "Salt & Sugar", labelBn: "লবণ ও চিনি", img: getRealImage("salt"), heroBanner: getRealImage("salt&sugar-hero"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#0369A1] via-[#0EA5E9] to-[#7DD3FC]", keywords: ["salt", "sugar", "stevia"] },
+    { slug: "honey", label: "Honey", labelBn: "মধু", img: getRealImage("honey"), heroBanner: getRealImage("honey-hero"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#92400E] via-[#D97706] to-[#FBBF24]", keywords: ["honey", "dabur"] },
+    { slug: "liquid-milk", label: "Liquid & UHT Milk", labelBn: "তরল দুধ", img: getRealImage("milk"), heroBanner: getRealImage("liquiduhtmilk-hero"), catId: "dairy-eggs", gradient: "bg-gradient-to-r from-[#1E40AF] via-[#3B82F6] to-[#93C5FD]", keywords: ["milk", "aarong", "dairy"] },
+    { slug: "baby-food-care", label: "Baby Food & Care", labelBn: "বেবি ফুড ও কেয়ার", img: getRealImage("diaper"), heroBanner: getRealImage("babayfoodcare-hero"), catId: "baby-care", gradient: "bg-gradient-to-r from-[#0891B2] via-[#22D3EE] to-[#A5F3FC]", keywords: ["baby", "diaper", "twinkle", "savlon"] },
+    { slug: "shampoo", label: "Shampoo", labelBn: "শ্যাম্পু", img: getRealImage("shampoo"), heroBanner: getRealImage("shampoo-hero"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#C084FC]", keywords: ["shampoo", "lafz", "tresemme", "dove"] },
+    { slug: "conditioners", label: "Conditioners", labelBn: "কন্ডিশনার", img: getRealImage("tile_conditioner"), heroBanner: getRealImage("conditioner-hero"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#5EEAD4]", keywords: ["conditioner", "lotion", "serum", "cream", "vaseline"] },
+    { slug: "home-cleaning", label: "Home Cleaning", labelBn: "হোম ক্লিনিং", img: getRealImage("detergent"), heroBanner: getRealImage("homecleaning-hero"), catId: "household", gradient: "bg-gradient-to-r from-[#1D4ED8] via-[#0EA5E9] to-[#38BDF8]", keywords: ["detergent", "surf", "domex", "toilet", "clean", "vim", "mr. white"] },
+    { slug: "toys-sports", label: "Toys & Sports", labelBn: "টয়স ও স্পোর্টস", img: getRealImage("tile_toys"), heroBanner: getRealImage("toyssport-hero"), catId: "all", gradient: "bg-gradient-to-r from-[#CA8A04] via-[#F59E0B] to-[#FDE047]", keywords: ["toy", "sport", "snack"] },
+    { slug: "fashion-lifestyle", label: "Fashion & Lifestyle", labelBn: "ফ্যাশন ও লাইফস্টাইল", img: getRealImage("tile_fashion"), heroBanner: getRealImage("fashionstyle-hero"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#BE185D] via-[#EC4899] to-[#F9A8D4]", keywords: ["perfume", "deo", "lotion", "cream", "lux"] },
+    { slug: "sauces-pickles", label: "Sauces & Pickles", labelBn: "সস ও আচার", img: getRealImage("tile_pickles"), heroBanner: getRealImage("sauces&pickles-hero"), catId: "spices-sauces", gradient: "bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B]", keywords: ["sauce", "pickle", "achar", "chili", "biryani", "haleem"] },
+    { slug: "atta-maida-suji", label: "Atta Maida & Suji", labelBn: "আটা ময়দা ও সুজি", img: getRealImage("atta"), heroBanner: getRealImage("attamoidasuji-hero"), catId: "rice-staples", gradient: "bg-gradient-to-r from-[#B45309] via-[#EA580C] to-[#FB923C]", keywords: ["atta", "maida", "suji", "rice", "dal"] },
+    { slug: "soups", label: "Soups", labelBn: "স্যুপ", img: getRealImage("noodles"), heroBanner: getRealImage("soups-hero"), catId: "snacks-bakery", gradient: "bg-gradient-to-r from-[#A16207] via-[#CA8A04] to-[#EAB308]", keywords: ["soup", "knorr", "thai", "maggi"] },
     { slug: "oral-care", label: "Oral Care", labelBn: "ওরাল কেয়ার", img: getRealImage("toothpaste"), catId: "personal-care", gradient: "bg-gradient-to-r from-[#0284C7] via-[#06B6D4] to-[#22D3EE]", keywords: ["tooth", "pepsodent", "closeup", "colgate", "sensodyne"] },
-    { slug: "dishwashing", label: "Dishwashing", labelBn: "ডিশওয়াশিং", img: getRealImage("dishwash"), catId: "household", gradient: "bg-gradient-to-r from-[#15803D] via-[#22C55E] to-[#86EFAC]", keywords: ["dish", "vim", "liquid", "soap"] },
   ];
 
   // Exact Screenshot 1 sub-nav links
@@ -2464,8 +2487,26 @@ export function StorefrontApp({
                   />
                 </button>
 
-                {/* Right Shwapno Coverage Area Card */}
-                <div className="rounded-lg border border-slate-200 bg-white overflow-hidden flex flex-col justify-between shadow-sm">
+                {/* Right Shwapno Coverage Area Card (click to open Our Outlets live map!) */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setActiveProduct(null);
+                    setActiveCollection(null);
+                    setTab("branches");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      setActiveProduct(null);
+                      setActiveCollection(null);
+                      setTab("branches");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                  }}
+                  className="rounded-lg border border-slate-200 hover:border-[#EE1C25]/50 bg-white overflow-hidden flex flex-col justify-between shadow-sm cursor-pointer transition-all"
+                >
                   <div className="p-4 space-y-2.5">
                     <h3 className="text-xs font-black text-slate-900 text-center uppercase tracking-wide">
                       Shwapno Coverage area
@@ -2488,12 +2529,13 @@ export function StorefrontApp({
                       ))}
                     </div>
                   </div>
-                  {/* Clean subtle dotted coverage visual strip */}
-                  <div className="h-16 bg-[radial-gradient(#cbd5e1_1.2px,transparent_1.2px)] [background-size:8px_8px] bg-slate-50 border-t border-slate-100 flex items-center justify-around px-6">
-                    <MapPin className="w-5 h-5 text-[#EE1C25] drop-shadow-sm" />
-                    <MapPin className="w-6 h-6 text-[#059669] drop-shadow-sm -mt-3" />
-                    <MapPin className="w-5 h-5 text-purple-600 drop-shadow-sm" />
-                    <MapPin className="w-5 h-5 text-[#EE1C25] drop-shadow-sm -mt-2" />
+                  {/* Official Shwapno Coverage Map Image */}
+                  <div className="border-t border-slate-100 bg-[#F4F5F7] overflow-hidden">
+                    <img
+                      src={getRealImage("shwapno-map")}
+                      alt="Shwapno Coverage area map"
+                      className="w-full h-auto block object-cover"
+                    />
                   </div>
                 </div>
               </div>
@@ -2545,6 +2587,18 @@ export function StorefrontApp({
             : currentCatObj
             ? currentCatObj.nameBn
             : "সকল ক্যাটাগরি";
+          const catHeroBanners: Record<string, string> = {
+            "fresh-produce": getRealImage("freshvegetables-hero"),
+            "rice-staples": getRealImage("oil-hero"),
+            "meat-fish": getRealImage("meat-hero"),
+            "dairy-eggs": getRealImage("liquiduhtmilk-hero"),
+            "spices-sauces": getRealImage("spices-hero"),
+            beverages: getRealImage("colddrinks-hero"),
+            "snacks-bakery": getRealImage("biscuits-hero"),
+            "personal-care": getRealImage("shampoo-hero"),
+            household: getRealImage("homecleaning-hero"),
+            "baby-care": getRealImage("babayfoodcare-hero"),
+          };
           return (
             <QuickCategoryView
               collection={{
@@ -2552,6 +2606,7 @@ export function StorefrontApp({
                 label,
                 labelBn,
                 img: catImages[selectedCat] || getRealImage("banner_deals"),
+                heroBanner: catHeroBanners[selectedCat],
                 catId: selectedCat,
                 gradient: catGradients[selectedCat] || "bg-gradient-to-r from-[#C81010] via-[#EE1C25] to-[#F59E0B]",
                 keywords: [],
@@ -3063,21 +3118,16 @@ export function StorefrontApp({
           </section>
         )}
 
-        {/* ==================== BRANCHES TAB ==================== */}
+        {/* ==================== OUR OUTLETS (LIVE INTERACTIVE MAP + 1068 OUTLETS!) ==================== */}
         {tab === "branches" && (
-          <section className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {db.branches.map((b) => (
-              <div key={b.id} className="bg-white rounded-md border border-slate-200 p-4 space-y-2 shadow-sm">
-                <div className="flex justify-between gap-2">
-                  <h3 className="font-extrabold text-sm text-slate-900">{lang === "bn" ? b.nameBn : b.name}</h3>
-                  {b.isOpen24h && <span className="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">24H</span>}
-                </div>
-                <p className="text-xs text-slate-600 flex items-start gap-1.5"><MapPin className="w-4 h-4 text-[#EE1C25] shrink-0" /> {lang === "bn" ? b.addressBn : b.address}</p>
-                <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5"><Clock className="w-4 h-4 text-emerald-600" /> {b.hours}</p>
-                <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5"><Phone className="w-4 h-4 text-amber-600" /> {b.phone}</p>
-              </div>
-            ))}
-          </section>
+          <OutletsPageView
+            onGoHome={() => {
+              setActiveProduct(null);
+              setActiveCollection(null);
+              setTab("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
         )}
 
         {/* ==================== CAREERS TAB ==================== */}
@@ -3157,13 +3207,11 @@ export function StorefrontApp({
           <div className="space-y-3">
             <div>
               <h4 className="font-bold text-slate-900 mb-2">Pay With</h4>
-              <div className="flex flex-wrap gap-1">
-                {["MasterCard", "VISA", "AMEX", "bKash", "Nagad", "Rocket"].map((pm) => (
-                  <span key={pm} className="px-1.5 py-0.5 rounded border border-slate-200 bg-white font-bold text-[9px] text-slate-800">
-                    {pm}
-                  </span>
-                ))}
-              </div>
+              <img
+                src={getRealImage("payment-methods")}
+                alt="Payment methods: MasterCard, Visa, Discover, Amex, bKash, Nagad"
+                className="w-full max-w-[260px] h-auto block"
+              />
             </div>
             <div>
               <h4 className="font-bold text-slate-900 mb-1.5">Follow Us</h4>
@@ -3204,6 +3252,103 @@ export function StorefrontApp({
       <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} onOrderPlaced={(order) => { setTrackOrderId(order.id); setTrackOpen(true); }} />
       <OrderTrackingModal open={trackOpen} onClose={() => setTrackOpen(false)} initialOrderId={trackOrderId} />
       <ChatbotWidget onSelectProduct={setActiveProduct} />
+
+      {/* Startup Promo Popup (popup1.webp & popup2.webp) */}
+      {promoOpen && (
+        <div
+          className="fixed inset-0 z-[130] bg-black/55 flex flex-col items-center justify-center p-4 sm:p-6 animate-fade-in"
+          onClick={() => setPromoOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Promotional Offers"
+        >
+          <div
+            className="relative w-full max-w-[920px]"
+            onClick={(e) => e.stopPropagation()}
+            onMouseEnter={() => setPromoPaused(true)}
+            onMouseLeave={() => setPromoPaused(false)}
+          >
+            {/* Rounded Pure-Artwork Banner Carousel */}
+            <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-white">
+              <div
+                className="flex transition-transform duration-500 ease-out"
+                style={{ transform: `translateX(-${promoIdx * 100}%)` }}
+              >
+                {promoSlides.map((slide) => (
+                  <button
+                    key={slide.key}
+                    type="button"
+                    onClick={() => {
+                      setPromoOpen(false);
+                      setActiveProduct(null);
+                      setActiveCollection(null);
+                      setTab(slide.targetTab);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    aria-label={slide.alt}
+                    className="min-w-full w-full block shrink-0 focus:outline-none cursor-pointer p-0"
+                  >
+                    <img
+                      src={getRealImage(slide.key)}
+                      alt={slide.alt}
+                      className="w-full h-auto block max-h-[80vh] object-contain bg-white"
+                    />
+                  </button>
+                ))}
+              </div>
+
+              {/* Translucent Top-Right Close Button */}
+              <button
+                type="button"
+                onClick={() => setPromoOpen(false)}
+                aria-label="Close popup"
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition-colors z-10 backdrop-blur-[2px]"
+              >
+                <X className="w-4 h-4 stroke-[2.5]" />
+              </button>
+
+              {/* Translucent Left Arrow */}
+              {promoIdx > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPromoIdx((i) => (i - 1 + promoSlides.length) % promoSlides.length)}
+                  aria-label="Previous offer"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition-colors z-10 backdrop-blur-[2px]"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              {/* Translucent Right Arrow */}
+              {promoIdx < promoSlides.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPromoIdx((i) => (i + 1) % promoSlides.length)}
+                  aria-label="Next offer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition-colors z-10 backdrop-blur-[2px]"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {/* 2 Centered White Dots Just Below the Popup Card (Exact Screenshot!) */}
+            <div className="flex items-center justify-center gap-2 mt-3">
+              {promoSlides.map((slide, i) => (
+                <button
+                  key={slide.key}
+                  type="button"
+                  onClick={() => setPromoIdx(i)}
+                  aria-label={`Promo slide ${i + 1}`}
+                  className={`w-2.5 h-2.5 rounded-full transition-all ${
+                    i === promoIdx ? "bg-white scale-110 shadow" : "bg-white/45 hover:bg-white/75"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

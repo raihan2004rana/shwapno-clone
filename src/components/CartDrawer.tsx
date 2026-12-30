@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
 import { formatBDT, t } from "@/lib/i18n";
-import { resolveProductImage } from "@/lib/imageAssets";
+import { getRealImage, resolveProductImage } from "@/lib/imageAssets";
 import { FREE_DELIVERY_THRESHOLD, useStore } from "./StoreProvider";
 
 interface CartDrawerProps {
@@ -69,32 +69,47 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
           </button>
         </div>
 
-        {/* Free delivery progress bar */}
-        <div className="px-5 py-3 bg-emerald-50 border-b border-emerald-100">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 mb-1.5">
-            <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              {remainingForFree === 0
-                ? t("freeDeliveryUnlocked", lang)
-                : t("freeDeliveryProgress", lang, { amount: remainingForFree.toLocaleString("en-US") })}
-            </span>
+        {/* Free delivery progress bar (shown when cart has items) */}
+        {cart.length > 0 && (
+          <div className="px-5 py-3 bg-emerald-50 border-b border-emerald-100">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 mb-1.5">
+              <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                {remainingForFree === 0
+                  ? t("freeDeliveryUnlocked", lang)
+                  : t("freeDeliveryProgress", lang, { amount: remainingForFree.toLocaleString("en-US") })}
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-emerald-200/70 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 rounded-full bg-emerald-200/70 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
+        )}
 
         {/* Items */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
           {cart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center py-12">
-              <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-3 text-slate-400">
-                <ShoppingBag className="w-8 h-8" />
+            <div className="h-full flex flex-col items-center justify-center text-center py-8 px-2">
+              <div className="w-full max-w-[380px] overflow-hidden flex items-center justify-center mb-1">
+                <img
+                  src={getRealImage("shwapno-addtocart")}
+                  alt="Empty Shwapno cart"
+                  className="w-full h-auto object-contain scale-[1.35] my-5"
+                />
               </div>
-              <p className="text-sm font-semibold text-slate-600 max-w-xs">{t("emptyCart", lang)}</p>
+              <p className="text-[15px] font-medium text-slate-800 leading-snug">
+                {lang === "bn" ? "আপনার কার্টটি এখন খালি।" : "Looks like Your cart is empty."}
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-1 text-[15px] font-medium text-slate-800 hover:text-[#EE1C25] transition-colors"
+              >
+                {lang === "bn" ? "কেনাকাটা শুরু করুন" : "Start shopping"}
+              </button>
             </div>
           ) : (
             cart.map((item) => (
