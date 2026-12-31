@@ -1,0 +1,7 @@
+# Skip offline standalone HTML exports & local build artifacts when deploying Next.js to Vercel
+User-Panel/
+Admin-Panel/
+.next/
+node_modules/
+tsconfig.tsbuildinfo
+*.log

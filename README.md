@@ -1,5 +1,8 @@
 # Shwapno — Supermarket & Grocery E-Commerce Suite
 
+**Live Demo:** [https://shwapno-clone-nu.vercel.app/](https://shwapno-clone-nu.vercel.app/)  
+**Admin & POS Panel:** [https://shwapno-clone-nu.vercel.app/admin](https://shwapno-clone-nu.vercel.app/admin)
+
 A complete, production-grade **Shwapno-inspired Bangladeshi Supermarket & Grocery E-Commerce** system built with **Next.js 14 (App Router) + TypeScript + Tailwind CSS**, plus **two standalone, single-file, offline-ready HTML exports** bundled with all CSS, JS, and **195 real product photos, banners, SVGs, and brand logos**.
 
 ---
@@ -8,6 +11,7 @@ A complete, production-grade **Shwapno-inspired Bangladeshi Supermarket & Grocer
 
 | Mode | How to Run | Notes |
 | :--- | :--- | :--- |
+| **Live Web App (Vercel)** | [shwapno-clone-nu.vercel.app](https://shwapno-clone-nu.vercel.app/) | Next.js 14 production deployment (Storefront + `/admin`) |
 | **Offline User Storefront** | Double-click [`User-Panel/Shwapno-User-Panel.html`](User-Panel/Shwapno-User-Panel.html) | Works via `file://` with zero server & zero broken images |
 | **Offline Admin & POS Panel** | Double-click [`Admin-Panel/Shwapno-Admin-Panel.html`](Admin-Panel/Shwapno-Admin-Panel.html) | Shwapno-branded Admin CRUD + POS Pro + Security Login Gate |
 | **Next.js Dev / Prod App** | `npm install && npm run dev` | Storefront at `http://localhost:3000` (or `-p 3001`), Admin at `/admin` |

@@ -7,6 +7,14 @@ export const metadata: Metadata = {
   description:
     "Shop farm-fresh groceries, halal meats, Padma fish, rice, cooking oil, dairy, snacks & household essentials with 60-minute express delivery.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/images/real/logo_circle-login.svg", type: "image/svg+xml" },
+      { url: "/images/real/shwapno_logo.png", type: "image/png" },
+    ],
+    shortcut: "/images/real/logo_circle-login.svg",
+    apple: "/images/real/shwapno_logo.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
