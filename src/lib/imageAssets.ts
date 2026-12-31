@@ -209,6 +209,8 @@ const EXACT_FILE_MAP: Record<string, string> = {
   popup2: "popup2.webp",
   "payment-methods": "payment-methods.png",
   "shwapno-addtocart": "shwapno-addtocart.webp",
+  "app-banner": "app-banner.png",
+  "logo_circle-login": "logo_circle-login.svg",
 };
 
 export function getRealImage(key: string): string {

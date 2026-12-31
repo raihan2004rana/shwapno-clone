@@ -45,11 +45,11 @@ export function ProductCard({ product, onSelect, badgeLabel }: ProductCardProps)
 
   return (
     <div className="group bg-white rounded-md border border-slate-200/90 hover:border-[#EE1C25]/45 hover:shadow-[0_6px_18px_rgba(15,23,42,0.08)] transition-all duration-200 flex flex-col overflow-hidden relative">
-      {/* Top-left compact RED vertical discount tag (matches shwapno.com Screenshot 2) */}
+      {/* Top-left exact Shwapno sawtooth RED ribbon discount tag */}
       {discountAmount > 0 && (
-        <div className="absolute top-0 left-2 z-10 bg-[#E31837] text-white text-[9px] font-black leading-[1.1] px-1.5 py-1 rounded-b shadow-sm text-center">
-          <div>৳{discountAmount}</div>
-          <div className="text-[8px] opacity-90">OFF</div>
+        <div className="absolute top-0 left-2.5 z-10 bg-[#E60000] text-white font-black leading-[1.05] px-1.5 pt-1 pb-2.5 text-center min-w-[30px] shwapno-off-ribbon">
+          <div className="text-[10.5px] tracking-tight">৳{discountAmount}</div>
+          <div className="text-[8.5px] tracking-wide font-extrabold">OFF</div>
         </div>
       )}
 
@@ -116,6 +116,13 @@ export function ProductCard({ product, onSelect, badgeLabel }: ProductCardProps)
             {lang === "bn" ? activeVariant?.labelBn || product.unitBn : `Per ${activeVariant?.label || product.unit}`}
           </span>
         </div>
+
+        {/* Low stock urgency pill */}
+        {stock > 0 && stock <= 8 && (
+          <p className="mt-1 text-[9.5px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 self-center">
+            {lang === "bn" ? `মাত্র ${stock}টি বাকি!` : `Only ${stock} left!`}
+          </p>
+        )}
 
         {/* Optional compact variant selector pill (matches Screenshot 2 Dal / Chili cards) */}
         <div className="mt-1.5 min-h-[22px] flex items-center justify-center">

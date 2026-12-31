@@ -6,12 +6,14 @@ export const metadata: Metadata = {
   title: "Shwapno — Bangladesh's Trusted Supermarket & Online Grocery",
   description:
     "Shop farm-fresh groceries, halal meats, Padma fish, rice, cooking oil, dairy, snacks & household essentials with 60-minute express delivery.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <meta name="theme-color" content="#EE1C25" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -27,6 +29,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 appId: "1:000000000000:web:demo000000000000",
                 collectionPrefix: "shwapno_v1"
               };
+              if ("serviceWorker" in navigator && location.protocol === "https:") {
+                window.addEventListener("load", function() {
+                  navigator.serviceWorker.register("/sw.js").catch(function() {});
+                });
+              }
             `,
           }}
         />

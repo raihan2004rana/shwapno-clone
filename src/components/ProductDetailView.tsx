@@ -353,7 +353,20 @@ export function ProductDetailView({
   onSearchTag,
   onSelectProduct,
 }: ProductDetailViewProps) {
-  const { db, lang, cart, addToCart, toggleWishlist, isWishlisted, submitReview, showToast } = useStore();
+  const {
+    db,
+    lang,
+    cart,
+    addToCart,
+    toggleWishlist,
+    isWishlisted,
+    submitReview,
+    showToast,
+    trackProductView,
+    savedLists,
+    addItemToSavedList,
+    createSavedList,
+  } = useStore();
   const [variantId, setVariantId] = useState<string>(product.variants[0]?.id || "");
   const [activeThumb, setActiveThumb] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -369,7 +382,8 @@ export function ProductDetailView({
     setActiveThumb(0);
     setActiveTab("overview");
     setZoomOpen(false);
-  }, [product.id, product.variants]);
+    trackProductView(product.id);
+  }, [product.id, product.variants, trackProductView]);
 
   const activeVariant = product.variants.find((v) => v.id === variantId) || product.variants[0];
   const price = activeVariant ? activeVariant.price : product.price;
@@ -492,11 +506,11 @@ export function ProductDetailView({
         {/* Column 1: Image Gallery */}
         <div className="space-y-3">
           <div className="relative bg-white border border-slate-200 rounded-md aspect-square flex items-center justify-center p-4 overflow-hidden">
-            {/* Jagged red discount tag top-left */}
+            {/* Exact Shwapno sawtooth RED ribbon discount tag */}
             {discountAmount > 0 && (
-              <div className="absolute top-2 left-2 z-10 bg-[#E31837] text-white text-[10px] font-black leading-[1.05] px-2 py-1.5 rounded-sm shadow text-center">
-                <div>{formatBDT(discountAmount)}</div>
-                <div className="text-[8.5px] tracking-wide">OFF</div>
+              <div className="absolute top-0 left-3.5 z-10 bg-[#E60000] text-white font-black leading-[1.05] px-2 pt-1.5 pb-3 text-center min-w-[38px] shwapno-off-ribbon">
+                <div className="text-[12px] tracking-tight">{formatBDT(discountAmount)}</div>
+                <div className="text-[9.5px] tracking-wide font-extrabold">OFF</div>
               </div>
             )}
 
@@ -567,6 +581,25 @@ export function ProductDetailView({
             <span className="text-[11px] font-medium text-slate-500">
               {unitLabel.toLowerCase().startsWith("per") ? unitLabel : `Per ${unitLabel}`}
             </span>
+          </div>
+
+          {/* Freshness / Batch / Bazar List action */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            {product.expiryDate && (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                Fresh Batch{product.batchNo ? ` (${product.batchNo})` : ""} • Best before {product.expiryDate}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const target = savedLists[0] || createSavedList(lang === "bn" ? "মাসিক বাজার তালিকা" : "Monthly Bazar List", false);
+                addItemToSavedList(target.id, product.id, activeVariant?.id, 1);
+              }}
+              className="px-2.5 py-1 rounded-full border border-slate-300 bg-white hover:border-[#EE1C25] hover:text-[#EE1C25] text-slate-700 font-bold transition-colors"
+            >
+              + {lang === "bn" ? "বাজার তালিকায় রাখুন" : "Save to Bazar List"}
+            </button>
           </div>
 
           {/* Variants (if more than 1) */}
@@ -933,7 +966,14 @@ export function ProductDetailView({
                 productReviews.map((rev) => (
                   <div key={rev.id} className="p-4 rounded-md border border-slate-200 bg-white space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">{rev.authorName}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-slate-900">{rev.authorName}</span>
+                        {rev.verifiedPurchase && (
+                          <span className="text-[9.5px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">
+                            ✓ Verified Buyer
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((s) => (
                           <Star

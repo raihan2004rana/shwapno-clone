@@ -1,6 +1,6 @@
 # Shwapno — Supermarket & Grocery E-Commerce Suite
 
-A complete, production-grade **Shwapno-inspired Bangladeshi Supermarket & Grocery E-Commerce** system built with **Next.js (App Router) + TypeScript + Tailwind CSS**, plus **two standalone, single-file, offline-ready HTML exports** bundled with all CSS, JS, and **126 real product photos, banners, and brand logos**.
+A complete, production-grade **Shwapno-inspired Bangladeshi Supermarket & Grocery E-Commerce** system built with **Next.js 14 (App Router) + TypeScript + Tailwind CSS**, plus **two standalone, single-file, offline-ready HTML exports** bundled with all CSS, JS, and **195 real product photos, banners, SVGs, and brand logos**.
 
 ---
 
@@ -9,8 +9,8 @@ A complete, production-grade **Shwapno-inspired Bangladeshi Supermarket & Grocer
 | Mode | How to Run | Notes |
 | :--- | :--- | :--- |
 | **Offline User Storefront** | Double-click [`User-Panel/Shwapno-User-Panel.html`](User-Panel/Shwapno-User-Panel.html) | Works via `file://` with zero server & zero broken images |
-| **Offline Admin & POS Panel** | Double-click [`Admin-Panel/Shwapno-Admin-Panel.html`](Admin-Panel/Shwapno-Admin-Panel.html) | Full Admin CRUD + POS terminal + Security Login Gate |
-| **Next.js Dev / Prod App** | `npm install && npm run dev` | Open `http://localhost:3000` (Storefront) & `/admin` |
+| **Offline Admin & POS Panel** | Double-click [`Admin-Panel/Shwapno-Admin-Panel.html`](Admin-Panel/Shwapno-Admin-Panel.html) | Shwapno-branded Admin CRUD + POS Pro + Security Login Gate |
+| **Next.js Dev / Prod App** | `npm install && npm run dev` | Storefront at `http://localhost:3000` (or `-p 3001`), Admin at `/admin` |
 
 ### Useful Scripts
 
@@ -28,48 +28,43 @@ npm run build:standalone  # Rebuild both standalone offline HTML exports
 
 Designed closely after **shwapno.com** on a clean white (`#FFFFFF`) canvas with signature **Red (`#EE1C25`) / Yellow (`#FFD400`) / Emerald** accents:
 
-- **Top Red Header & White Sub-Nav:** Official **স্বপ্ন** logo & favicon, delivery location selector, live autocomplete search (EN + বাংলা + brand + tags), `Download App Now` pill, **EN / বাংলা** language toggle, Wishlist counter, `Sign in / Sign up` session modal, floating right-edge Cart Bag widget, and **`☰ SHOP BY CATEGORY`** floating dropdown overlay (stays on current page; closes on outside click or `Esc`).
-- **Complete Homepage Sections:**
-  - Two-column Hero (11-category vertical sidebar + carousel slider + 5 real-photo quick tiles)
-  - 4 separate Service Trust Cards (`60 Mins Delivery`, `Authorized Products`, `Customer Service Support`, `Flexible Payments`)
-  - `RECOMMENDED FOR YOU` (6-col row with `OFF` tags, `Most Picked` / `Top Seller` badges, variant dropdowns)
-  - `WEEKDAY DEALS!!!` (slate-blue frame, live countdown timer, filter pills + tall `Special Savings!` card)
-  - `MEGA DEALS` banner & `REFRESH WITH PERSONAL CARE`
-  - `HOT & TRENDING RIGHT NOW`
-  - `BEST DEALS!` sky-blue banner + `UNILEVER WEEK` + `EVERYDAY CLEANING ESSENTIALS` (`Buy & Save`) + `SNACKS, NOODLES & MORE` (`B2G1`)
-  - `TRENDING THIS WEEK` + Dark textured `TODAY'S FEATURED FINDS` + `SPICE UP YOUR COOKING GAME`
-  - `BODY SPRAY & PERFUME` + flipped `HAPPY HOUR!!!` (tabbed `Atta Maida & Suji` / `Rice & Dal` / `Mustard Oil`) + aqua spice row
-  - Rounded green `Fresh Vegetables` banner + `DAILY NECESSITIES` tabbed showcase + `DIABETIC CORNER` (`New`)
-  - Asymmetric `Fresh Meat` / `Fresh Fish` / `STOCK UP ON ESSENTIALS` collage
-  - 7-Brand real logo strip, `Affordable Monthly Grocery Deals!`, `Shwapno Coverage area` (8 cities), and official-style light-gray footer
-- **Dedicated Campaign Pages (Active Red Highlight):**
-  - **`GREAT DEALS`** — 3×2 pure full-content clickable campaign banner grid (`Daily-needs`, `best-deals`, `limited-offer`, `favourite-brands`, `mega-deals`, `household-deals`)
-  - **`WINTER ESSENTIALS`** — `winter-hero`, `winter-imported`, `winter-k-beauty` WebP banners + imported skincare products
-  - **`UNILEVER-STOCK & SAVE`** — `unilever-hero` banner, `Sort By` pills (`Default`, `Best sale`, `Price asc`, `Price desc`, `Newest`), blue countdown timer, and strict Unilever brand filtering (13 items)
-  - **`BUY & SAVE MORE`** — `buy&savemore-hero` & `buy&savemore-discover-banner` + `Buy & Save` / `B1G1` / `B2G1` / `B3G1` bundles
-  - **`OUR BRANDS`** — 6-column `All Brands` page showcasing **29 real brand logos** (clicking any brand filters the catalog)
-  - **`WOMEN'S CORNER`** — `womens-hero` & `womens-exclusive` banners + 12 real packshot products (`Freedom`, `Whisper`, `Senora`, `Sofy`, `Veet`)
-- **Full Shopping & Privacy Flows:**
-  - **Product Detail Modal:** variants, specs, stock status, wishlist sync, and live customer review submission
-  - **Cart Drawer:** free-delivery progress bar (৳1,000 threshold), coupon application, quantity steppers
-  - **Wishlist Drawer:** live-synced with all catalog updates
-  - **Guest-Isolated Checkout & Order Tracking:** zero hardcoded personal customer data; each browser session gets its own isolated `guestId` and 5-step order status timeline
-  - **Intelligent Help Center Chatbot:** supports **English, বাংলা, and Banglish** (`under 200`, `chal er dam koto`, `best rated`, coupons, delivery FAQ, outlets) with inline clickable product cards
+- **Top Red Header & White Sub-Nav:** Official **স্বপ্ন** logo & favicon, **pin-drop Delivery Location popover** (OpenStreetMap public tiles, draggable Shwapno pin, GPS/Nominatim search, zero API key required), live autocomplete search with **Voice Search (EN / বাংলা)**, unclipped `Download App Now` banner, **EN / বাংলা** toggle, **My Bazar Hub** button, Wishlist counter, official-style **`Sign in / Sign up` popup modal** with circular `logo_circle-login.svg` seal, and 3-level cascading **`☰ SHOP BY CATEGORY`** mega-menu.
+- **Complete Homepage & Navigation:**
+  - 7-slide pure-artwork main hero carousel (`main-hero1`..`main-hero7`)
+  - 37 scrollable quick-category tiles + unified `QuickCategoryView` with sticky 4-card filter sidebar
+  - 36 official category hero banners, 10 homepage promotional banners, sawtooth red **`৳OFF`** ribbon badges (`clip-path`), and low-stock urgency pills (*"Only X left!"*)
+  - **Recently Viewed Products** row, startup promo popup carousel (`popup1`, `popup2`), coverage card linking to **`Our Outlets`**
+- **Dedicated Pages:**
+  - **`OUR OUTLETS`:** **1,068 outlets across 64 districts**, cascading District/Thana filters, zero-API-key SVG Bangladesh map with smooth district zoom + `z=17` Google Maps embed
+  - **`CAMPAIGN DETAILS`:** Full Super Saver Monthly Bazar (`SAVE8` / `SAVE10`) & Shop More Save More (`HYPER25` / `VIBE50` / `BLAST75` / `BOOM100`) bilingual voucher pages with copyable codes and T&Cs
+  - **`GREAT DEALS`**, **`WINTER ESSENTIALS`**, **`UNILEVER-STOCK & SAVE`**, **`BUY & SAVE MORE`**, **`OUR BRANDS` (29 logos)**, **`WOMEN'S CORNER`**
+  - **Full-Page Product Details (`ProductDetailView`):** gallery zoom, variants, specs, fresh batch/expiry chip, **+ Save to Bazar List**, **Verified Buyer** reviews & review submission form, Similar Products, and Frequently Bought Together
+- **Shopping Hub, Privacy & AI Chatbot:**
+  - **My Bazar Hub (`BazarListDrawer`):** Custom **Monthly Bazar Lists** (create, save cart as list, 1-click **Add All**), **Order History & 1-Click Buy Again (Reorder)**, **Loyalty Points Rewards**, and **Saved Delivery Addresses**
+  - **Cart Drawer:** dynamic free-delivery progress bar, coupon application, *"Frequently Bought Together"* add-ons, **Save as List** shortcut, and VAT calculation
+  - **Checkout & Tracking:** saved address quick-pick chips, **Loyalty Points Redeem** toggle + earn preview, guest-isolated orders (`shwapno_guest_session_v1`), 5-step order timeline, assigned **Delivery Rider** card, and **Print / Save PDF Invoice**
+  - **Animated Bird Mascot Help Chatbot:** bobbing red bird mascot launcher supporting **English, বাংলা, and Banglish** (`under 200`, `chal er dam koto`, `best rated`, coupons, delivery FAQ, outlets)
+- **PWA Support:** Installable web app (`public/manifest.json` + `public/sw.js`, `#EE1C25` theme color)
 
 ---
 
-## Admin & POS Dashboard
+## Admin & POS Dashboard (Shwapno Branded)
 
 | Role | Email | Password | Security PIN |
 | :--- | :--- | :--- | :--- |
 | **Super Admin** | `admin@shwapno-demo.com` | `admin123` | `2026` |
 | **Store Manager** | `manager@shwapno-demo.com` | `manager123` | `1122` |
 
-- **Security Login Gate:** Demo Credentials quick-fill buttons, 5-minute inactivity auto-lock (with PIN unlock & manual Lock button), and 5-attempt / 60-second brute-force lockout
-- **Executive Dashboard & Analytics:** KPI cards, 7-day Revenue chart, Top Categories breakdown, Low Stock queue, Recent Orders
-- **Product Master CRUD:** Add/edit/delete across all **115+ products**, Hot Deal / New Arrival / Offer flags, and **offline HTML5 Canvas-compressed image upload** (max 480×480 JPEG base64)
-- **POS Terminal:** Fast item search & billing cart, inline discount, Cash/Card/bKash/Nagad/Rocket payments, change calculator, stock deduction, and printable receipt
-- **Live Orders & Status Management**, **Categories & Banners**, **Customers & Loyalty Tiers**, **Announcements & Coupons Broadcaster**, **Reviews Moderation**, **Careers & Applicants**, and **Audit Log / Firebase Sync Status**
+- **Official Shwapno Branding:** Crisp executive `#111827` dark sidebar with solid `#EE1C25` logo strip (`shwapno_logo.png`), circular `logo_circle-login.svg` Login Gate seal, Session Lock overlay, Top Bar avatar, and Shwapno-accented KPI cards & charts
+- **Security Controls:** Quick-fill demo credentials, 5-minute inactivity auto-lock (with PIN unlock & manual Lock button), 5-attempt / 60-second brute-force lockout, and Audit Trail
+- **Executive Dashboard & Analytics:** Date range filter (`Today / 7D / 30D / All`), **Total Revenue**, **Est. Net Profit & Margin %**, **Expiring ≤ 7d** alert KPI, 7-day Revenue chart (`#EE1C25` → `#FF6B6B`), Top Categories, and Low Stock queue
+- **POS Pro Terminal:** **Barcode / SKU Quick Scan** (`Enter` adds immediately), **Hold / Resume Bill** (multiple waiting customer carts), **VAT toggle**, Cash/Card/bKash/Nagad/Rocket payments, quick cash presets (`Exact`, `৳500`, `৳1000`, `৳2000`), change calculator, and printable receipt
+- **Product Master CRUD:** Add/edit/delete across **115+ products**, **Export CSV**, **Bulk Price / Stock Update Modal** (category-wise `%` price / stock delta), **Cost Price / Batch No / Expiry Date** fields, **`-1 Dmg`** write-off, and offline Canvas-compressed image upload
+- **Expiry & Batches Tab:** Expired / ≤ 7 Days / 8–30 Days filter, **`-15% Clearance`** shortcut, **`Write Off -1`**, and damaged stock counter
+- **Riders & Dispatch Tab:** Rider CRUD (Bike/Cycle/Van), status (`available/busy/offline`), active dispatch queue, and **COD Hand Cash Settlement**
+- **Live Orders & Customers:** **Export CSV**, inline **Assign Rider** dropdown, **Print Clean PDF Invoice**, **Partial/Full Refund** logging, CRM tiers, and loyalty points adjustments
+- **Settings & Backup Tab:** Editable Store Name, Hotline, Free Delivery Minimum, Standard Delivery Fee, VAT %, Points per ৳100, Point Value, Flash Sale toggle, plus **1-Click Full JSON Backup Download / Restore** & Factory Reset
+- **Marketing, Reviews & Careers:** Banners, Categories, Announcements, Coupons broadcaster, Reviews Moderation, and Careers & Applicants manager
 
 ---
 
@@ -115,28 +110,21 @@ window.__FIREBASE_CONFIG__ = {
 │   └── Shwapno-User-Panel.html    # Standalone offline User Storefront
 ├── Admin-Panel/
 │   └── Shwapno-Admin-Panel.html   # Standalone offline Admin & POS Console
-├── public/images/real/            # 126 real product, banner, brand & logo assets
+├── public/
+│   ├── manifest.json              # PWA Web App Manifest
+│   ├── sw.js                      # PWA Service Worker
+│   └── images/real/               # 195 real product, banner, brand, SVG & logo assets
 ├── scripts/
-│   ├── build-standalone.mjs       # Compiles Tailwind + esbuild single-file exports
+│   ├── build-standalone.mjs       # Compiles Tailwind + esbuild single-file exports (incl. SVG)
 │   └── fetch-real-images.mjs      # Helper script used for base real imagery
 └── src/
     ├── app/                       # Next.js App Router pages (/, /categories, /deals, /help, /product/[id], /admin)
-    ├── components/                # StorefrontApp, AdminApp, ProductCard, Cart/Wishlist/Checkout/Tracking/Chatbot
-    ├── lib/                       # types, i18n, seedData (115 products), imageAssets, firebaseSync, chatbotEngine
+    ├── components/                # StorefrontApp, AdminApp, AdminExtraTabs, BazarListDrawer,
+    │                              # CampaignDetailsView, DeliveryLocationModal, OutletsPageView,
+    │                              # ProductDetailView, QuickCategoryView, ChatbotWidget, Modals/Drawers
+    ├── lib/                       # types, i18n, seedData, adminUtils, imageAssets, outletsData,
+    │                              # firebaseSync, chatbotEngine
     └── standalone/                # React entry points for offline HTML builds
-```
-
----
-
-## Pushing to GitHub
-
-```bash
-git init
-git add .
-git commit -m "Initial commit: Shwapno supermarket e-commerce suite"
-git branch -M main
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git push -u origin main
 ```
 
 ---
@@ -144,4 +132,4 @@ git push -u origin main
 ## Notes
 
 - This project is a **demo / portfolio supermarket e-commerce implementation** using sample pricing, demo credentials, and offline-safe Firebase placeholders. Brand names, logos, and product photography belong to their respective owners.
-- Verified with `tsc --noEmit` (**0 errors**), `next build` (**all 8 routes clean**), and Chrome `file://` QA (**0 JS errors, 0 failed network requests, 0 broken images**).
+- Verified with `tsc --noEmit` (**0 errors**), `next build` (**all 8 routes clean**), and standalone HTML export builds (**195 assets embedded**).

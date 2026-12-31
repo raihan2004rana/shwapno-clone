@@ -1,3 +1,4 @@
+import { DEFAULT_RIDERS, DEFAULT_STORE_SETTINGS } from "./adminUtils";
 import {
   Announcement,
   Banner,
@@ -4352,9 +4353,29 @@ export const SEED_ORDERS: Order[] = [
   },
 ];
 
+function futureDateStr(daysAhead: number): string {
+  return new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 export function createSeedDatabase(): StoreDatabase {
+  const enrichedProducts = SEED_PRODUCTS.map((p, idx) => {
+    const costPrice = p.costPrice ?? Math.round(p.price * (p.categoryId === "fresh-produce" ? 0.72 : 0.8));
+    // Give realistic batch & expiry dates to perishable items so Expiry Alert view works immediately
+    let expiryDate = p.expiryDate;
+    let batchNo = p.batchNo;
+    if (!expiryDate) {
+      if (idx === 0) { expiryDate = futureDateStr(3); batchNo = "BCH-2601A"; }
+      else if (idx === 1) { expiryDate = futureDateStr(5); batchNo = "BCH-2601B"; }
+      else if (p.categoryId === "dairy-eggs") { expiryDate = futureDateStr(idx % 2 === 0 ? 4 : 14); batchNo = `DRY-${240 + idx}`; }
+      else if (p.categoryId === "snacks-bakery" && idx % 3 === 0) { expiryDate = futureDateStr(6); batchNo = `BKR-${110 + idx}`; }
+      else if (p.categoryId === "fresh-produce" && idx % 4 === 0) { expiryDate = futureDateStr(2); batchNo = `FRM-${310 + idx}`; }
+      else if (p.categoryId === "meat-fish" && idx % 2 === 0) { expiryDate = futureDateStr(3); batchNo = `CLD-${410 + idx}`; }
+    }
+    return { ...p, costPrice, batchNo, expiryDate, damagedQty: p.damagedQty ?? 0 };
+  });
+
   return {
-    products: SEED_PRODUCTS,
+    products: enrichedProducts,
     categories: SEED_CATEGORIES,
     banners: SEED_BANNERS,
     coupons: SEED_COUPONS,
@@ -4366,6 +4387,8 @@ export function createSeedDatabase(): StoreDatabase {
     applicants: SEED_APPLICANTS,
     customers: SEED_CUSTOMERS,
     loyaltyTiers: SEED_LOYALTY_TIERS,
+    riders: DEFAULT_RIDERS,
+    settings: DEFAULT_STORE_SETTINGS,
     auditLogs: [
       {
         id: "log-init",

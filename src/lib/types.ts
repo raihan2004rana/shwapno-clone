@@ -45,6 +45,10 @@ export interface Product {
   variants: ProductVariant[];
   specs: ProductSpec[];
   soldCount: number;
+  costPrice?: number;
+  batchNo?: string;
+  expiryDate?: string; // ISO YYYY-MM-DD
+  damagedQty?: number;
   updatedAt: string;
 }
 
@@ -149,6 +153,14 @@ export interface Order {
   notes?: string;
   cashReceived?: number;
   changeDue?: number;
+  riderId?: string;
+  riderName?: string;
+  loyaltyPointsUsed?: number;
+  loyaltyDiscount?: number;
+  loyaltyPointsEarned?: number;
+  vatAmount?: number;
+  refundAmount?: number;
+  refundReason?: string;
   createdAt: string;
   updatedAt: string;
   timeline: OrderTimelineEntry[];
@@ -252,6 +264,13 @@ export interface CustomerRecord {
   joinedAt: string;
 }
 
+export interface GuestAddress {
+  id: string;
+  label: string;
+  area: string;
+  address: string;
+}
+
 export interface GuestProfile {
   guestId: string;
   name: string;
@@ -259,7 +278,44 @@ export interface GuestProfile {
   email: string;
   address: string;
   area: string;
+  loyaltyPoints?: number;
+  savedAddresses?: GuestAddress[];
   createdAt: string;
+}
+
+export interface SavedListItem {
+  productId: string;
+  variantId?: string;
+  qty: number;
+}
+
+export interface SavedList {
+  id: string;
+  name: string;
+  items: SavedListItem[];
+  createdAt: string;
+}
+
+export interface Rider {
+  id: string;
+  name: string;
+  phone: string;
+  area: string;
+  vehicle: "Bike" | "Cycle" | "Van";
+  status: "available" | "busy" | "offline";
+  codCollected: number;
+  deliveredCount: number;
+}
+
+export interface StoreSettings {
+  storeName: string;
+  hotline: string;
+  freeDeliveryThreshold: number;
+  standardDeliveryFee: number;
+  vatRatePct: number;
+  pointsPer100: number;
+  pointValueBdt: number;
+  flashSaleEnabled: boolean;
 }
 
 export interface CartItem {
@@ -312,6 +368,8 @@ export interface StoreDatabase {
   customers: CustomerRecord[];
   loyaltyTiers: LoyaltyTier[];
   auditLogs: AuditLogEntry[];
+  riders?: Rider[];
+  settings?: StoreSettings;
   dealEndsAt: string;
   updatedAt: string;
 }

@@ -41,12 +41,18 @@ console.log("1) Embedding real photographs from public/images/real/...");
 const realImages = {};
 let imgBytes = 0;
 for (const file of fs.readdirSync(REAL_IMG_DIR)) {
-  if (!/\.(jpg|jpeg|png|webp)$/i.test(file)) continue;
+  if (!/\.(jpg|jpeg|png|webp|svg)$/i.test(file)) continue;
   const full = path.join(REAL_IMG_DIR, file);
   const buf = fs.readFileSync(full);
   imgBytes += buf.length;
-  const key = file.replace(/\.(jpg|jpeg|png|webp)$/i, "");
-  const mime = file.endsWith(".png") ? "image/png" : file.endsWith(".webp") ? "image/webp" : "image/jpeg";
+  const key = file.replace(/\.(jpg|jpeg|png|webp|svg)$/i, "");
+  const mime = file.endsWith(".png")
+    ? "image/png"
+    : file.endsWith(".webp")
+    ? "image/webp"
+    : file.endsWith(".svg")
+    ? "image/svg+xml"
+    : "image/jpeg";
   realImages[key] = `data:${mime};base64,${buf.toString("base64")}`;
 }
 console.log(`   -> Embedded ${Object.keys(realImages).length} real photos (${(imgBytes / 1024).toFixed(1)} KB raw)`);

@@ -4,14 +4,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
   BarChart3,
+  Bike,
   Briefcase,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   CreditCard,
+  Download,
   Edit3,
   Flame,
   FolderKanban,
   KeyRound,
+  Layers,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -19,11 +23,14 @@ import {
   Menu,
   MessageSquare,
   Package,
+  PauseCircle,
+  PlayCircle,
   Plus,
   Printer,
   RefreshCw,
   RotateCcw,
   Search,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   ShoppingCart,
@@ -37,6 +44,16 @@ import {
   X,
 } from "lucide-react";
 import {
+  daysUntilExpiry,
+  DEFAULT_RIDERS,
+  estimateCostPrice,
+  exportCustomersCsv,
+  exportOrdersCsv,
+  exportProductsCsv,
+  printHtmlInvoice,
+} from "@/lib/adminUtils";
+import { ExpiryBatchTab, RidersDispatchTab, SettingsBackupTab } from "./AdminExtraTabs";
+import {
   Announcement,
   Banner,
   Category,
@@ -49,8 +66,7 @@ import {
   Product,
 } from "@/lib/types";
 import { formatBDT } from "@/lib/i18n";
-import { IMAGE_PRESET_KEYS, resolveProductImage } from "@/lib/imageAssets";
-import { BrandLogo } from "./BrandLogo";
+import { getRealImage, IMAGE_PRESET_KEYS, resolveProductImage } from "@/lib/imageAssets";
 import { useStore } from "./StoreProvider";
 
 interface AdminUser {
@@ -73,13 +89,16 @@ const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 type AdminTab =
   | "dashboard"
   | "products"
+  | "expiry"
   | "categories"
   | "orders"
+  | "riders"
   | "pos"
   | "customers"
   | "marketing"
   | "reviews"
   | "careers"
+  | "settings"
   | "audit";
 
 // Offline HTML5 Canvas image compressor -> JPEG base64 (~15–40KB)
@@ -139,6 +158,11 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
     updateApplicantStatus,
     updateLoyaltyTier,
     adjustCustomerPoints,
+    bulkAdjustProducts,
+    recordDamagedStock,
+    assignRider,
+    refundOrder,
+    settings,
     addAuditLog,
     resetAllDemoData,
   } = useStore();
@@ -171,11 +195,18 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
   // Orders state
   const [orderFilter, setOrderFilter] = useState<string>("all");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [dashRange, setDashRange] = useState<"all" | "today" | "7d" | "30d">("all");
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkCat, setBulkCat] = useState("all");
+  const [bulkPricePct, setBulkPricePct] = useState(0);
+  const [bulkStockDelta, setBulkStockDelta] = useState(0);
 
   // POS state
   const [posSearch, setPosSearch] = useState("");
   const [posCat, setPosCat] = useState("all");
   const [posCart, setPosCart] = useState<Array<{ product: Product; qty: number }>>([]);
+  const [posHeldBills, setPosHeldBills] = useState<Array<{ id: string; label: string; items: Array<{ product: Product; qty: number }>; phone: string; discount: number }>>([]);
+  const [posVatEnabled, setPosVatEnabled] = useState(false);
   const [posDiscount, setPosDiscount] = useState<number>(0);
   const [posPayment, setPosPayment] = useState<PaymentMethod>("cash");
   const [posPhone, setPosPhone] = useState("");
@@ -288,12 +319,34 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
   // KPI Metrics
   const kpis = useMemo(() => {
     const validOrders = db.orders.filter((o) => o.status !== "cancelled");
-    const revenue = validOrders.reduce((s, o) => s + o.total, 0);
+    const nowMs = Date.now();
+    const rangedOrders = db.orders.filter((o) => {
+      if (dashRange === "all") return true;
+      const ageDays = (nowMs - new Date(o.createdAt).getTime()) / 86400000;
+      if (dashRange === "today") return ageDays < 1;
+      if (dashRange === "7d") return ageDays <= 7;
+      return ageDays <= 30;
+    });
+    const validRangeOrders = rangedOrders.filter((o) => o.status !== "cancelled");
+    const revenue = validRangeOrders.reduce((s, o) => s + o.total, 0);
+    const estCost = validRangeOrders.reduce((sum, o) => {
+      return sum + o.items.reduce((is, it) => {
+        const prod = db.products.find((p) => p.id === it.productId);
+        const c = prod ? estimateCostPrice(prod) : Math.round(it.unitPrice * 0.78);
+        return is + c * it.qty;
+      }, 0);
+    }, 0);
+    const netProfit = Math.max(0, revenue - estCost);
+    const marginPct = revenue > 0 ? Math.round((netProfit / revenue) * 100) : 0;
     const pendingCount = db.orders.filter((o) => o.status === "pending" || o.status === "confirmed").length;
     const lowStock = db.products.filter((p) => p.stock <= 25);
-    const avgOrder = validOrders.length > 0 ? Math.round(revenue / validOrders.length) : 0;
-    return { revenue, totalOrders: db.orders.length, pendingCount, lowStock, avgOrder };
-  }, [db.orders, db.products]);
+    const expiringSoon = db.products.filter((p) => {
+      const d = daysUntilExpiry(p.expiryDate);
+      return d !== null && d <= 7;
+    });
+    const avgOrder = validRangeOrders.length > 0 ? Math.round(revenue / validRangeOrders.length) : 0;
+    return { revenue, netProfit, marginPct, totalOrders: rangedOrders.length, pendingCount, lowStock, expiringSoon, avgOrder };
+  }, [db.orders, db.products, dashRange]);
 
   const categorySales = useMemo(() => {
     const map = new Map<string, number>();
@@ -404,8 +457,33 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
 
   // POS helpers
   const posSubtotal = posCart.reduce((s, i) => s + i.product.price * i.qty, 0);
-  const posTotal = Math.max(0, posSubtotal - posDiscount);
+  const posVatAmount = posVatEnabled && settings.vatRatePct > 0 ? Math.round((Math.max(0, posSubtotal - posDiscount) * settings.vatRatePct) / 100) : 0;
+  const posTotal = Math.max(0, posSubtotal - posDiscount + posVatAmount);
   const posChange = Math.max(0, (Number(posCashGiven) || 0) - posTotal);
+
+  const holdCurrentPosBill = () => {
+    if (posCart.length === 0) return;
+    const heldId = `HOLD-${posHeldBills.length + 1}`;
+    setPosHeldBills((prev) => [
+      { id: heldId, label: posPhone.trim() || `Bill #${prev.length + 1}`, items: posCart, phone: posPhone, discount: posDiscount },
+      ...prev,
+    ]);
+    setPosCart([]);
+    setPosDiscount(0);
+    setPosPhone("");
+    setPosCashGiven("");
+    showToast(`Bill held (${heldId})`, "info");
+  };
+
+  const resumeHeldPosBill = (id: string) => {
+    const bill = posHeldBills.find((b) => b.id === id);
+    if (!bill) return;
+    setPosCart(bill.items);
+    setPosPhone(bill.phone);
+    setPosDiscount(bill.discount);
+    setPosHeldBills((prev) => prev.filter((b) => b.id !== id));
+    showToast(`Resumed ${bill.label}`, "success");
+  };
 
   const addPosItem = (product: Product) => {
     if (product.stock <= 0) {
@@ -450,6 +528,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
       })),
       subtotal: posSubtotal,
       discount: posDiscount,
+      vatAmount: posVatAmount,
       deliveryFee: 0,
       total: posTotal,
       cashReceived: posPayment === "cash" ? Number(posCashGiven) || posTotal : posTotal,
@@ -467,40 +546,60 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
   };
 
   // =========================================================================
-  // LOGIN GATE
+  // LOGIN GATE — Official Shwapno Executive Branding
   // =========================================================================
   if (!user) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
-          <div className="bg-gradient-to-r from-[#E31837] to-emerald-600 p-6 text-white flex items-center justify-between">
-            <BrandLogo variant="light" subtitle="Admin & POS Security Gate" compact />
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6" />
+      <div className="min-h-screen bg-[#F3F4F6] flex items-center justify-center p-4 py-12 relative overflow-hidden">
+        {/* Subtle decorative Shwapno top accent ribbon */}
+        <div className="fixed top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#EE1C25] via-[#FFD400] to-[#EE1C25]" />
+
+        <div className="w-full max-w-[440px] bg-white rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200/80 relative mt-6">
+          {/* Overlapping Official Circular Shwapno Logo Badge */}
+          <div className="absolute left-1/2 -translate-x-1/2 -top-11 w-[88px] h-[88px] rounded-full bg-white shadow-lg border-2 border-[#EE1C25]/20 flex items-center justify-center p-1.5 z-10">
+            <img
+              src={getRealImage("logo_circle-login")}
+              alt="Shwapno"
+              className="w-full h-full object-contain rounded-full block"
+            />
+          </div>
+
+          <div className="bg-[#EE1C25] pt-14 pb-5 px-6 text-white text-center rounded-t-2xl space-y-2">
+            <div className="flex items-center justify-center">
+              <img
+                src={getRealImage("shwapno_logo")}
+                alt="Shwapno Logo"
+                className="h-9 w-auto object-contain rounded bg-white/95 px-1.5 py-0.5 shadow-sm"
+              />
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD400] text-slate-950 text-[10px] font-black tracking-wider uppercase">
+                <ShieldCheck className="w-3 h-3" /> Admin &amp; POS Console
+              </span>
             </div>
           </div>
 
           <form onSubmit={handleLogin} className="p-6 space-y-4">
-            <div>
-              <h1 className="text-xl font-black text-slate-900">Sign in to Command Center</h1>
-              <p className="text-xs text-slate-500 mt-0.5">Protected with PIN verification, idle lock & brute-force defense.</p>
+            <div className="text-center">
+              <h1 className="text-lg font-black text-slate-900">Sign in to Command Center</h1>
+              <p className="text-[11.5px] text-slate-500 mt-0.5">PIN verification, auto idle-lock &amp; brute-force defense active.</p>
             </div>
 
             {lockoutLeft > 0 && (
-              <div className="flex items-center gap-2 bg-red-600 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl">
+              <div className="flex items-center gap-2 bg-[#EE1C25] text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>Brute-force lockout active. Retry in {lockoutLeft}s.</span>
               </div>
             )}
 
             {loginError && lockoutLeft === 0 && (
-              <div className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2">
+              <div className="text-xs font-bold text-[#C80000] bg-red-50 border border-red-200 rounded-xl px-3.5 py-2">
                 {loginError}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Admin Email</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-600 mb-1">Admin Email</label>
               <input
                 type="email"
                 required
@@ -508,13 +607,13 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="admin@shwapno-demo.com"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#EE1C25]/30 focus:border-[#EE1C25]"
               />
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-600 mb-1">Password</label>
                 <input
                   type="password"
                   required
@@ -522,11 +621,11 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                   value={loginPass}
                   onChange={(e) => setLoginPass(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#EE1C25]/30 focus:border-[#EE1C25]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">PIN</label>
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-600 mb-1">PIN</label>
                 <input
                   type="password"
                   required
@@ -535,7 +634,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                   value={loginPin}
                   onChange={(e) => setLoginPin(e.target.value)}
                   placeholder="2026"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-[#EE1C25]/30 focus:border-[#EE1C25]"
                 />
               </div>
             </div>
@@ -543,15 +642,15 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
             <button
               type="submit"
               disabled={lockoutLeft > 0}
-              className="w-full py-3 rounded-xl bg-[#E31837] hover:bg-[#B91C1C] disabled:bg-slate-300 text-white font-extrabold text-sm shadow-lg"
+              className="w-full py-3 rounded-full bg-[#EE1C25] hover:bg-[#c8151d] disabled:bg-slate-300 text-white font-extrabold text-sm shadow-lg shadow-red-600/20 transition-colors"
             >
-              Verify & Enter Dashboard
+              Verify &amp; Enter Dashboard
             </button>
 
             {/* Demo Credentials Quick-Fill */}
             <div className="pt-3 border-t border-slate-200 space-y-2">
-              <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <KeyRound className="w-3.5 h-3.5" /> Demo Credentials (Quick Fill)
+              <p className="text-[10.5px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                <KeyRound className="w-3.5 h-3.5 text-[#EE1C25]" /> Demo Credentials (Quick Fill)
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {ADMIN_USERS.map((u) => (
@@ -559,11 +658,11 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                     key={u.email}
                     type="button"
                     onClick={() => quickFill(u)}
-                    className="text-left p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50 transition-all"
+                    className="text-left p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-[#EE1C25]/60 hover:bg-red-50/40 transition-all"
                   >
                     <p className="text-xs font-extrabold text-slate-900">{u.role}</p>
                     <p className="text-[10px] font-mono text-slate-600 truncate">{u.email}</p>
-                    <p className="text-[10px] font-mono text-emerald-700 font-bold">
+                    <p className="text-[10px] font-mono text-[#EE1C25] font-bold">
                       {u.password} • PIN {u.pin}
                     </p>
                   </button>
@@ -572,7 +671,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
             </div>
 
             {mode === "nextjs" && (
-              <a href="/" className="block text-center text-xs font-bold text-slate-500 hover:text-emerald-700 pt-1">
+              <a href="/" className="block text-center text-xs font-bold text-slate-500 hover:text-[#EE1C25] pt-1 transition-colors">
                 ← Back to User Storefront
               </a>
             )}
@@ -587,23 +686,25 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
   // =========================================================================
   if (isLocked) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <form onSubmit={handleUnlock} className="w-full max-w-sm bg-white rounded-3xl p-7 text-center space-y-4 shadow-2xl">
-          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
-            <Lock className="w-7 h-7" />
+      <div className="min-h-screen bg-[#111827] flex items-center justify-center p-4">
+        <form onSubmit={handleUnlock} className="w-full max-w-sm bg-white rounded-2xl p-7 text-center space-y-4 shadow-2xl relative pt-14">
+          <div className="absolute left-1/2 -translate-x-1/2 -top-10 w-[80px] h-[80px] rounded-full bg-white shadow-lg border-2 border-[#EE1C25]/25 p-1 flex items-center justify-center">
+            <img src={getRealImage("logo_circle-login")} alt="Shwapno" className="w-full h-full object-contain rounded-full" />
           </div>
-          <h2 className="text-xl font-black text-slate-900">Session Locked</h2>
-          <p className="text-xs text-slate-500">Enter security PIN for <strong>{user.email}</strong> to resume.</p>
-          {unlockError && <p className="text-xs font-bold text-red-600">{unlockError}</p>}
+          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase tracking-wider mx-auto">
+            <Lock className="w-3 h-3" /> Session Locked
+          </div>
+          <p className="text-xs text-slate-500">Enter security PIN for <strong className="text-slate-900">{user.email}</strong> to resume.</p>
+          {unlockError && <p className="text-xs font-bold text-[#C80000]">{unlockError}</p>}
           <input
             type="password"
             value={unlockPin}
             onChange={(e) => setUnlockPin(e.target.value)}
             placeholder="Enter PIN"
-            className="w-full px-4 py-3 rounded-xl border border-slate-300 text-center font-mono text-lg tracking-widest focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            className="w-full px-4 py-3 rounded-xl border border-slate-300 text-center font-mono text-lg tracking-widest focus:ring-2 focus:ring-[#EE1C25]/30 focus:border-[#EE1C25] focus:outline-none"
             autoFocus
           />
-          <button type="submit" className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">
+          <button type="submit" className="w-full py-3 rounded-full bg-[#EE1C25] hover:bg-[#c8151d] text-white font-extrabold text-sm shadow-md">
             Unlock Console
           </button>
           <button
@@ -612,7 +713,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
               setUser(null);
               setIsLocked(false);
             }}
-            className="text-xs font-bold text-slate-500 hover:text-red-600"
+            className="text-xs font-bold text-slate-500 hover:text-[#EE1C25]"
           >
             Sign out completely
           </button>
@@ -625,12 +726,15 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: "pos", label: "POS Terminal", icon: <CreditCard className="w-4 h-4" /> },
     { id: "orders", label: "Live Orders", icon: <ClipboardList className="w-4 h-4" />, badge: kpis.pendingCount || undefined },
+    { id: "riders", label: "Riders & Dispatch", icon: <Bike className="w-4 h-4" /> },
     { id: "products", label: "Product Master", icon: <Package className="w-4 h-4" /> },
+    { id: "expiry", label: "Expiry & Batches", icon: <CalendarClock className="w-4 h-4" />, badge: kpis.expiringSoon.length || undefined },
     { id: "categories", label: "Categories & Banners", icon: <FolderKanban className="w-4 h-4" /> },
     { id: "customers", label: "Customers & Loyalty", icon: <Users className="w-4 h-4" /> },
     { id: "marketing", label: "Announcements & Coupons", icon: <Megaphone className="w-4 h-4" /> },
     { id: "reviews", label: "Reviews Moderation", icon: <MessageSquare className="w-4 h-4" /> },
     { id: "careers", label: "Careers & Applicants", icon: <Briefcase className="w-4 h-4" /> },
+    { id: "settings", label: "Settings & Backup", icon: <Settings className="w-4 h-4" /> },
     { id: "audit", label: "Security & Sync", icon: <ShieldCheck className="w-4 h-4" /> },
   ];
 
@@ -645,15 +749,30 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
 
   return (
     <div className="min-h-screen flex bg-slate-100 text-slate-900">
-      {/* Sidebar */}
+      {/* Executive Shwapno Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-950 text-slate-200 flex flex-col transition-transform duration-200 ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-[#111827] text-slate-200 flex flex-col transition-transform duration-200 shadow-xl ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="p-5 border-b border-slate-800 flex items-center justify-between">
-          <BrandLogo variant="light" subtitle={user.role} compact />
-          <button type="button" onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-slate-400">
+        {/* Official Shwapno Red Brand Strip */}
+        <div className="bg-[#EE1C25] px-4 py-3.5 flex items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={getRealImage("shwapno_logo")}
+              alt="Shwapno"
+              className="h-9 w-auto object-contain rounded bg-white px-1 py-0.5 shadow-sm shrink-0"
+            />
+            <div className="min-w-0 leading-tight">
+              <span className="block text-[9.5px] font-black tracking-wider uppercase text-[#FFD400]">
+                Admin &amp; POS
+              </span>
+              <span className="block text-[11px] font-bold text-white truncate">
+                {user.role}
+              </span>
+            </div>
+          </div>
+          <button type="button" onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-white/80 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -667,10 +786,10 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                 setTab(item.id);
                 setSidebarOpen(false);
               }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-bold transition-all ${
                 tab === item.id
-                  ? "bg-gradient-to-r from-[#E31837] to-red-600 text-white shadow-md"
-                  : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                  ? "bg-[#EE1C25] text-white shadow-md shadow-red-600/25"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -678,7 +797,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                 {item.label}
               </span>
               {item.badge && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+                <span className="px-1.5 py-0.5 rounded-full bg-[#FFD400] text-slate-950 text-[10px] font-black">
                   {item.badge}
                 </span>
               )}
@@ -728,7 +847,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
                 syncStatus.isDemo
@@ -744,11 +863,22 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
             <button
               type="button"
               onClick={() => void refreshSync()}
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600"
+              className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors"
               title="Refresh Sync"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
+            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-slate-200">
+              <img
+                src={getRealImage("logo_circle-login")}
+                alt="Shwapno"
+                className="w-8 h-8 rounded-full border border-[#EE1C25]/25 object-contain bg-white p-0.5"
+              />
+              <div className="leading-tight">
+                <p className="text-[11px] font-extrabold text-slate-900">{user.name}</p>
+                <p className="text-[9.5px] font-semibold text-[#EE1C25]">{user.role}</p>
+              </div>
+            </div>
           </div>
         </header>
 
@@ -757,16 +887,35 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
           {/* ================= DASHBOARD ================= */}
           {tab === "dashboard" && (
             <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-500">Executive Performance Overview</p>
+                <div className="inline-flex bg-white border border-slate-200 rounded-xl p-0.5 text-[11px] font-bold">
+                  {(["today", "7d", "30d", "all"] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setDashRange(r)}
+                      className={`px-3 py-1 rounded-lg uppercase transition-colors ${
+                        dashRange === r ? "bg-[#EE1C25] text-white" : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {r === "all" ? "All Time" : r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 {[
-                  { label: "Total Revenue", value: formatBDT(kpis.revenue), sub: `${kpis.totalOrders} orders`, color: "border-l-emerald-600" },
-                  { label: "Pending Orders", value: String(kpis.pendingCount), sub: "Awaiting fulfillment", color: "border-l-[#E31837]" },
-                  { label: "Active Products", value: String(db.products.length), sub: `${kpis.lowStock.length} low stock`, color: "border-l-amber-500" },
-                  { label: "Avg Order Value", value: formatBDT(kpis.avgOrder), sub: `${db.customers.length} CRM members`, color: "border-l-blue-600" },
+                  { label: "Total Revenue", value: formatBDT(kpis.revenue), sub: `${kpis.totalOrders} orders`, color: "border-t-[#EE1C25]" },
+                  { label: "Est. Net Profit", value: formatBDT(kpis.netProfit), sub: `${kpis.marginPct}% avg margin`, color: "border-t-emerald-600" },
+                  { label: "Pending Orders", value: String(kpis.pendingCount), sub: "Awaiting fulfillment", color: "border-t-[#FFD400]" },
+                  { label: "Expiring ≤ 7d", value: String(kpis.expiringSoon.length), sub: `${kpis.lowStock.length} low stock`, color: "border-t-orange-500" },
+                  { label: "Avg Order Value", value: formatBDT(kpis.avgOrder), sub: `${db.customers.length} CRM members`, color: "border-t-blue-600" },
                 ].map((card) => (
-                  <div key={card.label} className={`bg-white rounded-2xl border border-slate-200 border-l-4 ${card.color} p-5 shadow-sm`}>
-                    <p className="text-xs font-bold text-slate-500">{card.label}</p>
-                    <p className="text-2xl font-black text-slate-900 mt-1">{card.value}</p>
+                  <div key={card.label} className={`bg-white rounded-xl border border-slate-200/90 border-t-4 ${card.color} p-5 shadow-xs hover:shadow-md transition-shadow`}>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{card.label}</p>
+                    <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{card.value}</p>
                     <p className="text-[11px] font-semibold text-slate-500 mt-1">{card.sub}</p>
                   </div>
                 ))}
@@ -777,7 +926,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                 <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="font-extrabold text-slate-900 flex items-center gap-2">
-                      <BarChart3 className="w-5 h-5 text-emerald-600" /> 7-Day Revenue Analytics
+                      <BarChart3 className="w-5 h-5 text-[#EE1C25]" /> 7-Day Revenue Analytics
                     </h2>
                     <span className="text-xs font-bold text-slate-500">Online + POS</span>
                   </div>
@@ -786,7 +935,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                       <div key={d.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
                         <span className="text-[10px] font-bold text-slate-500">{d.value > 0 ? formatBDT(d.value) : "৳0"}</span>
                         <div
-                          className="w-full max-w-[44px] rounded-t-xl bg-gradient-to-t from-emerald-600 to-emerald-400 transition-all"
+                          className="w-full max-w-[44px] rounded-t-lg bg-gradient-to-t from-[#EE1C25] to-[#FF6B6B] transition-all shadow-xs"
                           style={{ height: `${Math.max(8, d.pct)}%` }}
                         />
                         <span className="text-[10px] font-bold text-slate-600 truncate">{d.label}</span>
@@ -873,7 +1022,22 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                     <input
                       value={posSearch}
                       onChange={(e) => setPosSearch(e.target.value)}
-                      placeholder="Scan SKU or search product name..."
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && posSearch.trim()) {
+                          const q = posSearch.trim().toLowerCase();
+                          const exact =
+                            db.products.find((p) => p.isActive && (p.sku.toLowerCase() === q || p.id.toLowerCase() === q)) ||
+                            db.products.find((p) => p.isActive && p.name.toLowerCase().includes(q));
+                          if (exact) {
+                            addPosItem(exact);
+                            setPosSearch("");
+                            showToast(`Scanned: ${exact.name}`, "success");
+                          } else {
+                            showToast(`No SKU/product match for "${posSearch}"`, "error");
+                          }
+                        }
+                      }}
+                      placeholder="Scan Barcode/SKU (press Enter) or search..."
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
                     />
                   </div>
@@ -906,10 +1070,34 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
 
               {/* POS Bill Panel */}
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-lg space-y-4 lg:sticky lg:top-20">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="font-black text-slate-900">Active POS Bill</h2>
-                  <button type="button" onClick={() => setPosCart([])} className="text-xs font-bold text-red-600 hover:underline">Clear</button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={posCart.length === 0}
+                      onClick={holdCurrentPosBill}
+                      className="text-xs font-bold text-amber-700 disabled:opacity-40 hover:underline flex items-center gap-1"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" /> Hold
+                    </button>
+                    <button type="button" onClick={() => setPosCart([])} className="text-xs font-bold text-red-600 hover:underline">Clear</button>
+                  </div>
                 </div>
+                {posHeldBills.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 bg-amber-50 border border-amber-200 rounded-xl p-2">
+                    {posHeldBills.map((hb) => (
+                      <button
+                        key={hb.id}
+                        type="button"
+                        onClick={() => resumeHeldPosBill(hb.id)}
+                        className="px-2 py-1 rounded-lg bg-white border border-amber-300 text-[10px] font-bold text-amber-900 flex items-center gap-1 hover:bg-amber-100"
+                      >
+                        <PlayCircle className="w-3 h-3" /> {hb.label} ({hb.items.reduce((s, i) => s + i.qty, 0)})
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 border-y border-slate-100">
                   {posCart.length === 0 ? (
                     <p className="py-8 text-center text-xs text-slate-400 font-semibold">Tap any product to add to bill</p>
@@ -951,14 +1139,34 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                 </div>
 
                 {posPayment === "cash" && (
-                  <div className="flex items-center gap-2">
-                    <input type="number" placeholder="Cash received" value={posCashGiven} onChange={(e) => setPosCashGiven(e.target.value)} className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold" />
-                    <div className="text-xs font-bold text-emerald-700 whitespace-nowrap">Change: {formatBDT(posChange)}</div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <input type="number" placeholder="Cash received" value={posCashGiven} onChange={(e) => setPosCashGiven(e.target.value)} className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold" />
+                      <div className="text-xs font-bold text-emerald-700 whitespace-nowrap">Change: {formatBDT(posChange)}</div>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {[posTotal, 500, 1000, 2000].map((amt, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setPosCashGiven(String(amt))}
+                          className="flex-1 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700"
+                        >
+                          {i === 0 ? "Exact" : `৳${amt}`}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
+                <label className="flex items-center justify-between text-xs font-bold text-slate-600 cursor-pointer">
+                  <span>Apply VAT ({settings.vatRatePct}%)</span>
+                  <input type="checkbox" checked={posVatEnabled} onChange={(e) => setPosVatEnabled(e.target.checked)} className="accent-[#EE1C25]" />
+                </label>
+
                 <div className="space-y-1 text-sm pt-2 border-t border-slate-200">
                   <div className="flex justify-between text-slate-600"><span>Subtotal</span><span className="font-bold">{formatBDT(posSubtotal)}</span></div>
+                  {posVatAmount > 0 && <div className="flex justify-between text-slate-600"><span>VAT</span><span className="font-bold">{formatBDT(posVatAmount)}</span></div>}
                   <div className="flex justify-between font-black text-lg text-slate-900"><span>Total</span><span className="text-[#E31837]">{formatBDT(posTotal)}</span></div>
                 </div>
 
@@ -988,9 +1196,25 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                     {db.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
-                <button type="button" onClick={openNewProduct} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5">
-                  <Plus className="w-4 h-4" /> Add Product
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBulkOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold flex items-center gap-1.5"
+                  >
+                    <Layers className="w-4 h-4" /> Bulk Update
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exportProductsCsv(db.products)}
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-1.5"
+                  >
+                    <Download className="w-4 h-4" /> Export CSV
+                  </button>
+                  <button type="button" onClick={openNewProduct} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5">
+                    <Plus className="w-4 h-4" /> Add Product
+                  </button>
+                </div>
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
@@ -1035,6 +1259,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <button type="button" title="Write off 1 damaged unit" onClick={() => recordDamagedStock(p.id, 1, user.email)} className="px-2 py-1 rounded-lg hover:bg-amber-100 text-amber-700 text-[10px] font-bold">-1 Dmg</button>
                           <button type="button" onClick={() => { setEditingProduct(p); setProdFormOpen(true); }} className="p-2 rounded-lg hover:bg-slate-200 text-slate-700"><Edit3 className="w-4 h-4" /></button>
                           <button type="button" onClick={() => deleteProduct(p.id, user.email)} className="p-2 rounded-lg hover:bg-red-100 text-red-600"><Trash2 className="w-4 h-4" /></button>
                         </td>
@@ -1049,17 +1274,26 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
           {/* ================= ORDERS MANAGEMENT ================= */}
           {tab === "orders" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {["all", "pending", "confirmed", "packed", "out_for_delivery", "delivered", "cancelled"].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setOrderFilter(st)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-extrabold capitalize border ${orderFilter === st ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"}`}
-                  >
-                    {st.replace(/_/g, " ")}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {["all", "pending", "confirmed", "packed", "out_for_delivery", "delivered", "cancelled"].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setOrderFilter(st)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-extrabold capitalize border ${orderFilter === st ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"}`}
+                    >
+                      {st.replace(/_/g, " ")}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => exportOrdersCsv(filteredOrders)}
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
               </div>
               <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
                 <table className="w-full text-sm text-left">
@@ -1070,6 +1304,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                       <th className="px-4 py-3">Total</th>
                       <th className="px-4 py-3">Payment</th>
                       <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Rider</th>
                       <th className="px-4 py-3 text-right">Details</th>
                     </tr>
                   </thead>
@@ -1078,7 +1313,7 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                       <tr key={o.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 font-mono font-bold text-xs">{o.id} <span className="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-slate-200 uppercase">{o.source}</span></td>
                         <td className="px-4 py-3"><p className="font-bold">{o.customerName}</p><p className="text-xs text-slate-500">{o.area} • {o.customerPhone}</p></td>
-                        <td className="px-4 py-3 font-black">{formatBDT(o.total)}</td>
+                        <td className="px-4 py-3 font-black">{formatBDT(o.total)}{o.refundAmount ? <span className="block text-[10px] text-red-600">Ref: -{formatBDT(o.refundAmount)}</span> : null}</td>
                         <td className="px-4 py-3 text-xs font-bold uppercase">{o.paymentMethod} ({o.paymentStatus})</td>
                         <td className="px-4 py-3">
                           <select
@@ -1090,6 +1325,22 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
                               <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
                             ))}
                           </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          {o.source === "online" ? (
+                            <select
+                              value={o.riderId || ""}
+                              onChange={(e) => e.target.value && assignRider(o.id, e.target.value, user.email)}
+                              className="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-bold bg-white"
+                            >
+                              <option value="">Unassigned</option>
+                              {(db.riders || DEFAULT_RIDERS).map((r) => (
+                                <option key={r.id} value={r.id}>{r.name}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Counter</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button type="button" onClick={() => setSelectedOrder(o)} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">View</button>
@@ -1201,6 +1452,15 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
           {/* ================= CUSTOMERS & LOYALTY TIERS ================= */}
           {tab === "customers" && (
             <div className="space-y-6">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => exportCustomersCsv(db.customers)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Customers CSV
+                </button>
+              </div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {db.loyaltyTiers.map((tier) => (
                   <div key={tier.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2" style={{ borderTop: `4px solid ${tier.color}` }}>
@@ -1452,6 +1712,15 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
             </div>
           )}
 
+          {/* ================= EXPIRY & BATCHES ================= */}
+          {tab === "expiry" && <ExpiryBatchTab actor={user.email} />}
+
+          {/* ================= RIDERS & DISPATCH ================= */}
+          {tab === "riders" && <RidersDispatchTab actor={user.email} />}
+
+          {/* ================= SETTINGS & BACKUP ================= */}
+          {tab === "settings" && <SettingsBackupTab actor={user.email} />}
+
           {/* ================= SECURITY AUDIT & FIREBASE SYNC ================= */}
           {tab === "audit" && (
             <div className="space-y-6">
@@ -1516,6 +1785,18 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
               <div>
                 <label className="text-[10px] font-bold text-slate-500 uppercase">Stock Qty</label>
                 <input required type="number" min={0} value={editingProduct.stock} onChange={(e) => setEditingProduct({ ...editingProduct, stock: Number(e.target.value) })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Cost Price (৳)</label>
+                <input type="number" min={0} value={editingProduct.costPrice ?? ""} placeholder="Auto" onChange={(e) => setEditingProduct({ ...editingProduct, costPrice: e.target.value ? Number(e.target.value) : undefined })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Batch No</label>
+                <input placeholder="e.g. BCH-2601" value={editingProduct.batchNo ?? ""} onChange={(e) => setEditingProduct({ ...editingProduct, batchNo: e.target.value || undefined })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Expiry Date</label>
+                <input type="date" value={editingProduct.expiryDate ?? ""} onChange={(e) => setEditingProduct({ ...editingProduct, expiryDate: e.target.value || undefined })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
               </div>
             </div>
 
@@ -1597,9 +1878,88 @@ export function AdminApp({ mode = "nextjs" }: AdminAppProps) {
               <span>Total</span>
               <span className="text-[#E31837]">{formatBDT(selectedOrder.total)}</span>
             </div>
-            <button type="button" onClick={() => window.print()} className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2">
-              <Printer className="w-4 h-4" /> Print Invoice
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const rows = selectedOrder.items
+                    .map(
+                      (it) =>
+                        `<tr><td>${it.name} <small style="color:#6b7280">(${it.variantLabel})</small></td><td class="num">${it.qty}</td><td class="num">৳${it.unitPrice}</td><td class="num">৳${it.lineTotal}</td></tr>`
+                    )
+                    .join("");
+                  printHtmlInvoice(
+                    `Invoice ${selectedOrder.id}`,
+                    `<div class="brand"><div><h1>${settings.storeName.toUpperCase()}</h1><div style="font-size:12px;color:#6b7280">Hotline: ${settings.hotline}</div></div><div style="text-align:right;font-size:12px"><strong>INVOICE</strong><br/>${selectedOrder.id}</div></div>
+                     <p style="font-size:13px"><strong>Customer:</strong> ${selectedOrder.customerName} (${selectedOrder.customerPhone})<br/><strong>Address:</strong> ${selectedOrder.customerAddress}, ${selectedOrder.area}</p>
+                     <table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+                     <div class="totals"><div class="grand"><span>Total</span><span>৳${selectedOrder.total}</span></div></div>`
+                  );
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" /> Print Invoice
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const amtStr = window.prompt(`Refund amount for ${selectedOrder.id} (max ৳${selectedOrder.total}):`, String(selectedOrder.total));
+                  if (!amtStr) return;
+                  const amt = Math.min(selectedOrder.total, Math.max(0, Number(amtStr) || 0));
+                  const reason = window.prompt("Refund reason:", "Customer returned item") || "Refund processed";
+                  refundOrder(selectedOrder.id, amt, reason, user.email);
+                  setSelectedOrder(null);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold"
+              >
+                Refund
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Product Update Modal */}
+      {bulkOpen && (
+        <div className="fixed inset-0 z-[125] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/60" onClick={() => setBulkOpen(false)} />
+          <div className="relative w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-lg text-slate-900">Bulk Price / Stock Update</h3>
+              <button type="button" onClick={() => setBulkOpen(false)} className="p-1 rounded-full hover:bg-slate-100"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Target Category</label>
+                <select value={bulkCat} onChange={(e) => setBulkCat(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                  <option value="all">All Categories ({db.products.length} products)</option>
+                  {db.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Price Adjustment (%) — e.g. +5 or -10</label>
+                <input type="number" value={bulkPricePct} onChange={(e) => setBulkPricePct(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Stock Delta — e.g. +20 or -5</label>
+                <input type="number" value={bulkStockDelta} onChange={(e) => setBulkStockDelta(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              </div>
+            </div>
+            <div className="flex gap-2 justify-end pt-2">
+              <button type="button" onClick={() => setBulkOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
+              <button
+                type="button"
+                onClick={() => {
+                  bulkAdjustProducts({ categoryId: bulkCat, pricePctDelta: bulkPricePct, stockDelta: bulkStockDelta }, user.email);
+                  setBulkOpen(false);
+                  setBulkPricePct(0);
+                  setBulkStockDelta(0);
+                }}
+                className="px-5 py-2 rounded-xl bg-[#EE1C25] hover:bg-[#c81018] text-white text-xs font-extrabold"
+              >
+                Apply Bulk Update
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Lock, Package, Search, Truck, X } from "lucide-react";
+import { Check, Lock, Package, Printer, RotateCcw, Search, Truck, UserCheck, X } from "lucide-react";
 import { Order, OrderStatus } from "@/lib/types";
 import { formatBDT, t } from "@/lib/i18n";
+import { printHtmlInvoice } from "@/lib/adminUtils";
 import { useStore } from "./StoreProvider";
 
 interface OrderTrackingModalProps {
@@ -21,9 +22,33 @@ const STEPS: Array<{ status: OrderStatus; label: string; labelBn: string }> = [
 ];
 
 export function OrderTrackingModal({ open, onClose, initialOrderId }: OrderTrackingModalProps) {
-  const { lang, myGuestOrders, guestProfile, resetGuestSession } = useStore();
+  const { lang, myGuestOrders, guestProfile, resetGuestSession, reorderOrder, settings } = useStore();
   const [queryId, setQueryId] = useState(initialOrderId || "");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  const handlePrintInvoice = (order: Order) => {
+    const rows = order.items
+      .map(
+        (it) =>
+          `<tr><td>${it.name} <small style="color:#6b7280">(${it.variantLabel})</small></td><td class="num">${it.qty}</td><td class="num">৳${it.unitPrice}</td><td class="num">৳${it.lineTotal}</td></tr>`
+      )
+      .join("");
+    printHtmlInvoice(
+      `Invoice ${order.id}`,
+      `<div class="brand"><div><h1>${settings.storeName.toUpperCase()}</h1><div style="font-size:12px;color:#6b7280">Hotline: ${settings.hotline} • Express Grocery Delivery</div></div><div style="text-align:right;font-size:12px"><strong>INVOICE</strong><br/>${order.id}<br/>${new Date(order.createdAt).toLocaleString()}</div></div>
+       <div style="font-size:13px;margin-bottom:12px"><strong>Customer:</strong> ${order.customerName} (${order.customerPhone})<br/><strong>Address:</strong> ${order.customerAddress}, ${order.area}<br/><strong>Slot:</strong> ${order.deliverySlot} • <strong>Payment:</strong> ${order.paymentMethod.toUpperCase()} (${order.paymentStatus.toUpperCase()})</div>
+       <table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>
+       <div class="totals">
+         <div><span>Subtotal</span><span>৳${order.subtotal}</span></div>
+         ${order.discount > 0 ? `<div><span>Coupon Discount</span><span>-৳${order.discount}</span></div>` : ""}
+         ${(order.loyaltyDiscount || 0) > 0 ? `<div><span>Loyalty Discount</span><span>-৳${order.loyaltyDiscount}</span></div>` : ""}
+         ${(order.vatAmount || 0) > 0 ? `<div><span>VAT</span><span>৳${order.vatAmount}</span></div>` : ""}
+         <div><span>Delivery Fee</span><span>${order.deliveryFee === 0 ? "FREE" : `৳${order.deliveryFee}`}</span></div>
+         <div class="grand"><span>Total</span><span>৳${order.total}</span></div>
+       </div>
+       <div class="foot">Thank you for shopping with ${settings.storeName}!</div>`
+    );
+  };
 
   if (!open) return null;
 
@@ -183,6 +208,47 @@ export function OrderTrackingModal({ open, onClose, initialOrderId }: OrderTrack
                   <div className="flex justify-between font-black text-base pt-1">
                     <span>{t("total", lang)}</span>
                     <span className="text-[#E31837]">{formatBDT(matchedOrder.total)}</span>
+                  </div>
+
+                  {/* Assigned Rider */}
+                  {matchedOrder.riderName && (
+                    <div className="flex items-center gap-2.5 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3.5 py-2.5 text-xs">
+                      <UserCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                      <span>
+                        Assigned Delivery Rider: <strong>{matchedOrder.riderName}</strong>
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Loyalty summary */}
+                  {((matchedOrder.loyaltyPointsEarned || 0) > 0 || (matchedOrder.loyaltyPointsUsed || 0) > 0) && (
+                    <div className="flex flex-wrap gap-3 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                      {(matchedOrder.loyaltyPointsEarned || 0) > 0 && <span>+{matchedOrder.loyaltyPointsEarned} pts earned</span>}
+                      {(matchedOrder.loyaltyPointsUsed || 0) > 0 && <span>-{matchedOrder.loyaltyPointsUsed} pts redeemed</span>}
+                    </div>
+                  )}
+
+                  {/* Invoice & Reorder actions */}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handlePrintInvoice(matchedOrder)}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      {lang === "bn" ? "ইনভয়েস ডাউনলোড / প্রিন্ট" : "Invoice / Print PDF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reorderOrder(matchedOrder);
+                        onClose();
+                      }}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#EE1C25] hover:bg-[#c81018] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      {lang === "bn" ? "আবার অর্ডার করুন" : "Order Again"}
+                    </button>
                   </div>
                 </div>
               )}

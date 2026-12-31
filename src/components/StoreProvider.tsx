@@ -9,6 +9,7 @@ import {
   Category,
   Coupon,
   CustomerRecord,
+  GuestAddress,
   GuestProfile,
   JobApplicant,
   JobPosting,
@@ -18,9 +19,13 @@ import {
   OrderStatus,
   Product,
   Review,
+  Rider,
+  SavedList,
   StoreDatabase,
+  StoreSettings,
   SyncStatus,
 } from "@/lib/types";
+import { DEFAULT_RIDERS, DEFAULT_STORE_SETTINGS } from "@/lib/adminUtils";
 import { createSeedDatabase } from "@/lib/seedData";
 import {
   getInitialSyncStatus,
@@ -36,6 +41,8 @@ const CART_KEY = "shwapno_cart_v1";
 const WISHLIST_KEY = "shwapno_wishlist_v1";
 const GUEST_KEY = "shwapno_guest_session_v1";
 const LANG_KEY = "shwapno_lang_v1";
+const SAVED_LISTS_KEY = "shwapno_saved_lists_v1";
+const RECENTLY_VIEWED_KEY = "shwapno_recent_views_v1";
 
 export const FREE_DELIVERY_THRESHOLD = 1000;
 export const STANDARD_DELIVERY_FEE = 60;
@@ -83,6 +90,29 @@ interface StoreContextValue {
   toggleWishlist: (productId: string) => void;
   isWishlisted: (productId: string) => boolean;
 
+  // Storefront settings & computed fees
+  settings: StoreSettings;
+  freeDeliveryThreshold: number;
+  standardDeliveryFee: number;
+  vatRatePct: number;
+  vatAmount: number;
+  guestPoints: number;
+  savedAddresses: GuestAddress[];
+  addSavedAddress: (addr: Omit<GuestAddress, "id">) => void;
+  deleteSavedAddress: (id: string) => void;
+
+  // Saved Bazar Lists & Recently Viewed
+  savedLists: SavedList[];
+  createSavedList: (name: string, fromCart?: boolean) => SavedList;
+  deleteSavedList: (id: string) => void;
+  addItemToSavedList: (listId: string, productId: string, variantId?: string, qty?: number) => void;
+  removeItemFromSavedList: (listId: string, productId: string) => void;
+  loadSavedListToCart: (listId: string) => void;
+  recentlyViewedIds: string[];
+  recentlyViewedProducts: Product[];
+  trackProductView: (productId: string) => void;
+  reorderOrder: (order: Order) => void;
+
   // Storefront actions
   placeOrder: (payload: {
     customerName: string;
@@ -92,6 +122,7 @@ interface StoreContextValue {
     deliverySlot: string;
     paymentMethod: Order["paymentMethod"];
     notes?: string;
+    redeemPoints?: number;
   }) => Order;
   submitReview: (payload: { productId: string; authorName: string; rating: number; title: string; comment: string }) => void;
   submitJobApplication: (payload: {
@@ -123,6 +154,15 @@ interface StoreContextValue {
   updateApplicantStatus: (id: string, status: JobApplicant["status"], notes?: string, actor?: string) => void;
   updateLoyaltyTier: (tier: LoyaltyTier, actor?: string) => void;
   adjustCustomerPoints: (customerId: string, delta: number, actor?: string) => void;
+  bulkAdjustProducts: (opts: { categoryId?: string; pricePctDelta?: number; stockDelta?: number; setHotDeal?: boolean }, actor?: string) => void;
+  recordDamagedStock: (productId: string, qty: number, actor?: string) => void;
+  assignRider: (orderId: string, riderId: string, actor?: string) => void;
+  upsertRider: (rider: Rider, actor?: string) => void;
+  deleteRider: (id: string, actor?: string) => void;
+  settleRiderCod: (riderId: string, actor?: string) => void;
+  refundOrder: (orderId: string, amount: number, reason: string, actor?: string) => void;
+  updateSettings: (settings: StoreSettings, actor?: string) => void;
+  importFullDatabase: (incoming: StoreDatabase, actor?: string) => void;
   addAuditLog: (actor: string, action: string, detail: string) => void;
   resetAllDemoData: () => void;
 }
@@ -165,6 +205,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [savedLists, setSavedLists] = useState<SavedList[]>([]);
+  const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
+
+  const settings: StoreSettings = useMemo(
+    () => ({ ...DEFAULT_STORE_SETTINGS, ...(db.settings || {}) }),
+    [db.settings]
+  );
+  const freeDeliveryThreshold = settings.freeDeliveryThreshold;
+  const standardDeliveryFee = settings.standardDeliveryFee;
+  const vatRatePct = settings.vatRatePct;
+  const guestPoints = guestProfile.loyaltyPoints ?? 0;
+  const savedAddresses = useMemo(() => guestProfile.savedAddresses || [], [guestProfile.savedAddresses]);
 
   const showToast = useCallback((message: string, type: ToastItem["type"] = "success") => {
     const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -215,6 +267,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed)) setWishlistIds(parsed);
       }
 
+      const savedListsRaw = window.localStorage.getItem(SAVED_LISTS_KEY);
+      if (savedListsRaw) {
+        const parsed = JSON.parse(savedListsRaw);
+        if (Array.isArray(parsed)) setSavedLists(parsed);
+      }
+
+      const savedRecent = window.localStorage.getItem(RECENTLY_VIEWED_KEY);
+      if (savedRecent) {
+        const parsed = JSON.parse(savedRecent);
+        if (Array.isArray(parsed)) setRecentlyViewedIds(parsed);
+      }
+
       const savedGuest = window.localStorage.getItem(GUEST_KEY);
       if (savedGuest) {
         const parsed = JSON.parse(savedGuest) as GuestProfile;
@@ -263,6 +327,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlistIds));
     } catch {}
   }, [wishlistIds, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(SAVED_LISTS_KEY, JSON.stringify(savedLists));
+    } catch {}
+  }, [savedLists, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(recentlyViewedIds));
+    } catch {}
+  }, [recentlyViewedIds, hydrated]);
 
   // Periodic background poll when real Firebase is connected
   useEffect(() => {
@@ -320,14 +398,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deliveryFee = useMemo(() => {
     if (cart.length === 0) return 0;
-    if (cartSubtotal >= FREE_DELIVERY_THRESHOLD) return 0;
+    if (cartSubtotal >= freeDeliveryThreshold) return 0;
     if (appliedCoupon?.type === "free_delivery") return 0;
-    return STANDARD_DELIVERY_FEE;
-  }, [cart.length, cartSubtotal, appliedCoupon]);
+    return standardDeliveryFee;
+  }, [cart.length, cartSubtotal, appliedCoupon, freeDeliveryThreshold, standardDeliveryFee]);
+
+  const vatAmount = useMemo(() => {
+    if (cart.length === 0 || vatRatePct <= 0) return 0;
+    return Math.round(((cartSubtotal - couponDiscount) * vatRatePct) / 100);
+  }, [cart.length, cartSubtotal, couponDiscount, vatRatePct]);
 
   const cartTotal = useMemo(
-    () => Math.max(0, cartSubtotal - couponDiscount + deliveryFee),
-    [cartSubtotal, couponDiscount, deliveryFee]
+    () => Math.max(0, cartSubtotal - couponDiscount + vatAmount + deliveryFee),
+    [cartSubtotal, couponDiscount, vatAmount, deliveryFee]
   );
 
   const addToCart = useCallback(
@@ -436,6 +519,129 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [lang, showToast]
   );
 
+  // Saved addresses (guest-isolated)
+  const addSavedAddress = useCallback(
+    (addr: Omit<GuestAddress, "id">) => {
+      const entry: GuestAddress = { ...addr, id: `addr-${Date.now()}` };
+      updateGuestProfile({ savedAddresses: [entry, ...(guestProfile.savedAddresses || []).slice(0, 5)] });
+      showToast(lang === "bn" ? "ঠিকানা সংরক্ষিত হয়েছে" : "Address saved", "success");
+    },
+    [guestProfile.savedAddresses, lang, showToast, updateGuestProfile]
+  );
+
+  const deleteSavedAddress = useCallback(
+    (id: string) => {
+      updateGuestProfile({ savedAddresses: (guestProfile.savedAddresses || []).filter((a) => a.id !== id) });
+      showToast(lang === "bn" ? "ঠিকানা মুছে ফেলা হয়েছে" : "Address removed", "info");
+    },
+    [guestProfile.savedAddresses, lang, showToast, updateGuestProfile]
+  );
+
+  // Saved Bazar Lists (Monthly shopping lists)
+  const createSavedList = useCallback(
+    (name: string, fromCart = false): SavedList => {
+      const list: SavedList = {
+        id: `list-${Date.now()}`,
+        name: name.trim() || (lang === "bn" ? "মাসিক বাজার তালিকা" : "Monthly Bazar List"),
+        items: fromCart ? cart.map((c) => ({ productId: c.productId, variantId: c.variantId, qty: c.qty })) : [],
+        createdAt: new Date().toISOString(),
+      };
+      setSavedLists((prev) => [list, ...prev]);
+      showToast(
+        lang === "bn" ? `তালিকা তৈরি হয়েছে: ${list.name}` : `Saved list created: ${list.name}`,
+        "success"
+      );
+      return list;
+    },
+    [cart, lang, showToast]
+  );
+
+  const deleteSavedList = useCallback(
+    (id: string) => {
+      setSavedLists((prev) => prev.filter((l) => l.id !== id));
+      showToast(lang === "bn" ? "তালিকা মুছে ফেলা হয়েছে" : "List deleted", "info");
+    },
+    [lang, showToast]
+  );
+
+  const addItemToSavedList = useCallback(
+    (listId: string, productId: string, variantId?: string, qty = 1) => {
+      setSavedLists((prev) =>
+        prev.map((l) => {
+          if (l.id !== listId) return l;
+          const exists = l.items.find((i) => i.productId === productId);
+          const items = exists
+            ? l.items.map((i) => (i.productId === productId ? { ...i, qty: i.qty + qty } : i))
+            : [...l.items, { productId, variantId, qty }];
+          return { ...l, items };
+        })
+      );
+      showToast(lang === "bn" ? "বাজার তালিকায় যুক্ত হয়েছে" : "Added to Bazar List", "success");
+    },
+    [lang, showToast]
+  );
+
+  const removeItemFromSavedList = useCallback((listId: string, productId: string) => {
+    setSavedLists((prev) =>
+      prev.map((l) => (l.id === listId ? { ...l, items: l.items.filter((i) => i.productId !== productId) } : l))
+    );
+  }, []);
+
+  const loadSavedListToCart = useCallback(
+    (listId: string) => {
+      const list = savedLists.find((l) => l.id === listId);
+      if (!list || list.items.length === 0) {
+        showToast(lang === "bn" ? "তালিকাটি খালি" : "This list is empty", "info");
+        return;
+      }
+      let added = 0;
+      list.items.forEach((item) => {
+        const prod = db.products.find((p) => p.id === item.productId && p.isActive);
+        if (prod && prod.stock > 0) {
+          addToCart(prod, item.variantId, item.qty);
+          added++;
+        }
+      });
+      showToast(
+        lang === "bn" ? `${added}টি পণ্য কার্টে যোগ করা হয়েছে!` : `Added ${added} items from "${list.name}" to cart!`,
+        "success"
+      );
+    },
+    [addToCart, db.products, lang, savedLists, showToast]
+  );
+
+  // Recently Viewed tracking
+  const trackProductView = useCallback((productId: string) => {
+    setRecentlyViewedIds((prev) => [productId, ...prev.filter((id) => id !== productId)].slice(0, 12));
+  }, []);
+
+  const recentlyViewedProducts = useMemo(
+    () =>
+      recentlyViewedIds
+        .map((id) => db.products.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p && p.isActive)),
+    [db.products, recentlyViewedIds]
+  );
+
+  // 1-Click Reorder ("Buy Again")
+  const reorderOrder = useCallback(
+    (order: Order) => {
+      let added = 0;
+      order.items.forEach((item) => {
+        const prod = db.products.find((p) => p.id === item.productId && p.isActive);
+        if (prod && prod.stock > 0) {
+          addToCart(prod, undefined, item.qty);
+          added++;
+        }
+      });
+      showToast(
+        lang === "bn" ? `${added}টি পণ্য আবার কার্টে যোগ হয়েছে` : `Reordered ${added} items into your cart!`,
+        "success"
+      );
+    },
+    [addToCart, db.products, lang, showToast]
+  );
+
   // Internal helper for audit log
   const withLog = (current: StoreDatabase, actor: string, action: string, detail: string): StoreDatabase => {
     const entry: AuditLogEntry = {
@@ -455,6 +661,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const placeOrder = useCallback<StoreContextValue["placeOrder"]>(
     (payload) => {
       const now = new Date().toISOString();
+      const maxRedeemable = Math.min(payload.redeemPoints || 0, guestProfile.loyaltyPoints ?? 0);
+      const loyaltyDiscount = Math.min(
+        Math.round(maxRedeemable * settings.pointValueBdt),
+        Math.max(0, cartSubtotal - couponDiscount)
+      );
+      const finalTotal = Math.max(0, cartSubtotal - couponDiscount - loyaltyDiscount + vatAmount + deliveryFee);
+      const pointsEarned = Math.floor(Math.max(0, cartSubtotal - couponDiscount) / 100) * settings.pointsPer100;
+
       const order: Order = {
         id: makeOrderId("online"),
         guestId: guestProfile.guestId,
@@ -480,8 +694,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         subtotal: cartSubtotal,
         discount: couponDiscount,
         couponCode: appliedCoupon?.code,
+        loyaltyPointsUsed: maxRedeemable,
+        loyaltyDiscount,
+        loyaltyPointsEarned: pointsEarned,
+        vatAmount,
         deliveryFee,
-        total: cartTotal,
+        total: finalTotal,
         notes: payload.notes,
         createdAt: now,
         updatedAt: now,
@@ -493,6 +711,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         phone: order.customerPhone,
         address: order.customerAddress,
         area: order.area,
+        loyaltyPoints: Math.max(0, (guestProfile.loyaltyPoints ?? 0) - maxRedeemable + pointsEarned),
       });
 
       setDb((prev) => {
@@ -527,7 +746,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       showToast(lang === "bn" ? `অর্ডার সম্পন্ন! আইডি: ${order.id}` : `Order placed! ID: ${order.id}`, "success");
       return order;
     },
-    [appliedCoupon, cart, cartSubtotal, cartTotal, clearCart, couponDiscount, deliveryFee, guestProfile.guestId, lang, persistDB, showToast, updateGuestProfile]
+    [appliedCoupon, cart, cartSubtotal, clearCart, couponDiscount, deliveryFee, guestProfile.guestId, guestProfile.loyaltyPoints, lang, persistDB, settings.pointValueBdt, settings.pointsPer100, showToast, updateGuestProfile, vatAmount]
   );
 
   const submitReview = useCallback<StoreContextValue["submitReview"]>(
@@ -699,8 +918,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDb((prev) => {
         const now = new Date().toISOString();
         let updatedOrder: Order | null = null;
+        let deliveredRiderId: string | undefined;
+        let deliveredCodAmount = 0;
+
         const orders = prev.orders.map((o) => {
           if (o.id !== orderId) return o;
+          const wasDelivered = o.status === "delivered";
+          if (status === "delivered" && !wasDelivered && o.riderId) {
+            deliveredRiderId = o.riderId;
+            if (o.paymentMethod === "cod") deliveredCodAmount = o.total;
+          }
           updatedOrder = {
             ...o,
             status,
@@ -710,7 +937,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           };
           return updatedOrder;
         });
-        const next = persistDB(withLog({ ...prev, orders }, actor, "ORDER_STATUS", `${orderId} -> ${status}`));
+
+        const riders = (prev.riders || DEFAULT_RIDERS).map((r) => {
+          if (!deliveredRiderId || r.id !== deliveredRiderId) return r;
+          return {
+            ...r,
+            status: "available" as const,
+            deliveredCount: r.deliveredCount + 1,
+            codCollected: r.codCollected + deliveredCodAmount,
+          };
+        });
+
+        const next = persistDB(withLog({ ...prev, orders, riders }, actor, "ORDER_STATUS", `${orderId} -> ${status}`));
         if (updatedOrder) {
           void pushCollectionDoc("orders", updatedOrder as unknown as { id: string } & Record<string, unknown>, next);
         }
@@ -872,6 +1110,178 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [persistDB, showToast]
   );
 
+  const bulkAdjustProducts = useCallback<StoreContextValue["bulkAdjustProducts"]>(
+    (opts, actor = "admin") => {
+      let count = 0;
+      setDb((prev) => {
+        const now = new Date().toISOString();
+        const products = prev.products.map((p) => {
+          if (opts.categoryId && opts.categoryId !== "all" && p.categoryId !== opts.categoryId) return p;
+          count++;
+          const nextPrice = opts.pricePctDelta
+            ? Math.max(1, Math.round(p.price * (1 + opts.pricePctDelta / 100)))
+            : p.price;
+          const nextMrp = opts.pricePctDelta
+            ? Math.max(nextPrice, Math.round(p.mrp * (1 + opts.pricePctDelta / 100)))
+            : p.mrp;
+          const nextStock = opts.stockDelta ? Math.max(0, p.stock + opts.stockDelta) : p.stock;
+          return {
+            ...p,
+            price: nextPrice,
+            mrp: nextMrp,
+            stock: nextStock,
+            isHotDeal: typeof opts.setHotDeal === "boolean" ? opts.setHotDeal : p.isHotDeal,
+            updatedAt: now,
+          };
+        });
+        return persistDB(
+          withLog(
+            { ...prev, products },
+            actor,
+            "BULK_UPDATE",
+            `Updated ${count} products (cat=${opts.categoryId || "all"}, price=${opts.pricePctDelta || 0}%, stock=${opts.stockDelta || 0})`
+          )
+        );
+      });
+      showToast(`Bulk updated products (${opts.categoryId || "all categories"})`, "success");
+    },
+    [persistDB, showToast]
+  );
+
+  const recordDamagedStock = useCallback(
+    (productId: string, qty: number, actor = "admin") => {
+      if (qty <= 0) return;
+      setDb((prev) => {
+        const target = prev.products.find((p) => p.id === productId);
+        const products = prev.products.map((p) =>
+          p.id === productId
+            ? {
+                ...p,
+                stock: Math.max(0, p.stock - qty),
+                damagedQty: (p.damagedQty ?? 0) + qty,
+                updatedAt: new Date().toISOString(),
+              }
+            : p
+        );
+        return persistDB(
+          withLog({ ...prev, products }, actor, "DAMAGE_WRITEOFF", `${target?.name || productId}: -${qty} units`)
+        );
+      });
+      showToast(`Wrote off ${qty} damaged/expired unit(s)`, "info");
+    },
+    [persistDB, showToast]
+  );
+
+  const assignRider = useCallback(
+    (orderId: string, riderId: string, actor = "admin") => {
+      setDb((prev) => {
+        const ridersList = prev.riders || DEFAULT_RIDERS;
+        const rider = ridersList.find((r) => r.id === riderId);
+        if (!rider) return prev;
+        const now = new Date().toISOString();
+        const orders = prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                riderId: rider.id,
+                riderName: rider.name,
+                status: o.status === "pending" || o.status === "confirmed" || o.status === "packed" ? ("out_for_delivery" as const) : o.status,
+                updatedAt: now,
+                timeline: [
+                  ...o.timeline,
+                  { status: "out_for_delivery" as const, at: now, note: `Assigned to rider ${rider.name} (${rider.phone})` },
+                ],
+              }
+            : o
+        );
+        const riders = ridersList.map((r) => (r.id === riderId ? { ...r, status: "busy" as const } : r));
+        return persistDB(withLog({ ...prev, orders, riders }, actor, "RIDER_ASSIGN", `${orderId} -> ${rider.name}`));
+      });
+      showToast(`Rider assigned to ${orderId}`, "success");
+    },
+    [persistDB, showToast]
+  );
+
+  const upsertRider = useCallback(
+    (rider: Rider, actor = "admin") => {
+      setDb((prev) => {
+        const current = prev.riders || DEFAULT_RIDERS;
+        const exists = current.some((r) => r.id === rider.id);
+        const riders = exists ? current.map((r) => (r.id === rider.id ? rider : r)) : [rider, ...current];
+        return persistDB(withLog({ ...prev, riders }, actor, "RIDER_SAVE", rider.name));
+      });
+      showToast(`Rider saved: ${rider.name}`, "success");
+    },
+    [persistDB, showToast]
+  );
+
+  const deleteRider = useCallback(
+    (id: string, actor = "admin") => {
+      setDb((prev) => {
+        const current = prev.riders || DEFAULT_RIDERS;
+        return persistDB(withLog({ ...prev, riders: current.filter((r) => r.id !== id) }, actor, "RIDER_DELETE", id));
+      });
+      showToast("Rider removed", "info");
+    },
+    [persistDB, showToast]
+  );
+
+  const settleRiderCod = useCallback(
+    (riderId: string, actor = "admin") => {
+      setDb((prev) => {
+        const current = prev.riders || DEFAULT_RIDERS;
+        const target = current.find((r) => r.id === riderId);
+        const riders = current.map((r) => (r.id === riderId ? { ...r, codCollected: 0, status: "available" as const } : r));
+        return persistDB(
+          withLog({ ...prev, riders }, actor, "COD_SETTLED", `${target?.name || riderId}: settled ৳${target?.codCollected || 0}`)
+        );
+      });
+      showToast("Rider COD cash settled!", "success");
+    },
+    [persistDB, showToast]
+  );
+
+  const refundOrder = useCallback(
+    (orderId: string, amount: number, reason: string, actor = "admin") => {
+      setDb((prev) => {
+        const now = new Date().toISOString();
+        const orders = prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                refundAmount: Math.min(o.total, Math.max(0, amount)),
+                refundReason: reason,
+                paymentStatus: "refunded" as const,
+                status: amount >= o.total ? ("cancelled" as const) : o.status,
+                updatedAt: now,
+                timeline: [...o.timeline, { status: o.status, at: now, note: `Refund ৳${amount}: ${reason}` }],
+              }
+            : o
+        );
+        return persistDB(withLog({ ...prev, orders }, actor, "ORDER_REFUND", `${orderId}: ৳${amount} (${reason})`));
+      });
+      showToast(`Refund logged for ${orderId} (৳${amount})`, "info");
+    },
+    [persistDB, showToast]
+  );
+
+  const updateSettings = useCallback(
+    (nextSettings: StoreSettings, actor = "admin") => {
+      setDb((prev) => persistDB(withLog({ ...prev, settings: nextSettings }, actor, "SETTINGS_UPDATE", `VAT ${nextSettings.vatRatePct}%, Free Del ৳${nextSettings.freeDeliveryThreshold}`)));
+      showToast("Store settings saved!", "success");
+    },
+    [persistDB, showToast]
+  );
+
+  const importFullDatabase = useCallback(
+    (incoming: StoreDatabase, actor = "admin") => {
+      const next = persistDB(withLog(incoming, actor, "DB_RESTORE", `Restored ${incoming.products?.length || 0} products & ${incoming.orders?.length || 0} orders`));
+      setDb(next);
+      showToast("Database backup restored successfully!", "success");
+    },
+    [persistDB, showToast]
+  );
+
   const addAuditLog = useCallback(
     (actor: string, action: string, detail: string) => {
       setDb((prev) => persistDB(withLog(prev, actor, action, detail)));
@@ -916,6 +1326,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     wishlistProducts,
     toggleWishlist,
     isWishlisted,
+    settings,
+    freeDeliveryThreshold,
+    standardDeliveryFee,
+    vatRatePct,
+    vatAmount,
+    guestPoints,
+    savedAddresses,
+    addSavedAddress,
+    deleteSavedAddress,
+    savedLists,
+    createSavedList,
+    deleteSavedList,
+    addItemToSavedList,
+    removeItemFromSavedList,
+    loadSavedListToCart,
+    recentlyViewedIds,
+    recentlyViewedProducts,
+    trackProductView,
+    reorderOrder,
     placeOrder,
     submitReview,
     submitJobApplication,
@@ -938,6 +1367,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updateApplicantStatus,
     updateLoyaltyTier,
     adjustCustomerPoints,
+    bulkAdjustProducts,
+    recordDamagedStock,
+    assignRider,
+    upsertRider,
+    deleteRider,
+    settleRiderCod,
+    refundOrder,
+    updateSettings,
+    importFullDatabase,
     addAuditLog,
     resetAllDemoData,
   };

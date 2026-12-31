@@ -1,3 +1,5 @@
+@import "leaflet/dist/leaflet.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -51,8 +53,26 @@
   animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes birdBob {
+  0%, 100% { transform: translateY(1.5px); }
+  50% { transform: translateY(-4px); }
+}
+.animate-bird-bob {
+  animation: birdBob 1.7s ease-in-out infinite;
+}
+
+.shwapno-off-ribbon {
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 100%,
+    90% 84%, 80% 100%, 70% 84%, 60% 100%,
+    50% 84%, 40% 100%, 30% 84%, 20% 100%, 10% 84%,
+    0% 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
+  .animate-bird-bob,
   .animate-slide-in-right,
   .animate-pop-in {
     animation: none !important;

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Lock, MapPin, ShieldCheck, X } from "lucide-react";
+import { Award, CheckCircle2, Lock, MapPin, ShieldCheck, X } from "lucide-react";
 import { Order, PaymentMethod } from "@/lib/types";
 import { formatBDT, t } from "@/lib/i18n";
 import { useStore } from "./StoreProvider";
@@ -16,7 +16,21 @@ const DHAKA_AREAS = ["Dhanmondi", "Gulshan", "Banani", "Uttara", "Mirpur", "Bash
 const SLOTS = ["Express (60 min)", "Morning (9 AM – 12 PM)", "Afternoon (12 PM – 5 PM)", "Evening (5 PM – 9 PM)"];
 
 export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalProps) {
-  const { lang, cart, cartSubtotal, couponDiscount, deliveryFee, cartTotal, guestProfile, placeOrder } = useStore();
+  const {
+    lang,
+    cart,
+    cartSubtotal,
+    couponDiscount,
+    deliveryFee,
+    vatRatePct,
+    vatAmount,
+    guestPoints,
+    settings,
+    savedAddresses,
+    addSavedAddress,
+    guestProfile,
+    placeOrder,
+  } = useStore();
   // Strictly guest-isolated: initialize only from current session's own guest profile (blank for new guests!)
   const [name, setName] = useState(guestProfile.name || "");
   const [phone, setPhone] = useState(guestProfile.phone || "");
@@ -25,10 +39,20 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
   const [slot, setSlot] = useState(SLOTS[0]);
   const [payment, setPayment] = useState<PaymentMethod>("cod");
   const [notes, setNotes] = useState("");
+  const [redeemPoints, setRedeemPoints] = useState(false);
+  const [saveThisAddress, setSaveThisAddress] = useState(false);
   const [error, setError] = useState("");
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
 
   if (!open) return null;
+
+  const redeemablePts = redeemPoints ? guestPoints : 0;
+  const loyaltyDiscount = Math.min(
+    Math.round(redeemablePts * settings.pointValueBdt),
+    Math.max(0, cartSubtotal - couponDiscount)
+  );
+  const payableTotal = Math.max(0, cartSubtotal - couponDiscount - loyaltyDiscount + vatAmount + deliveryFee);
+  const willEarnPts = Math.floor(Math.max(0, cartSubtotal - couponDiscount) / 100) * settings.pointsPer100;
 
   const handleClose = () => {
     setPlacedOrder(null);
@@ -46,6 +70,9 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
       setError("Your cart is empty.");
       return;
     }
+    if (saveThisAddress) {
+      addSavedAddress({ label: area, area, address: address.trim() });
+    }
     const order = placeOrder({
       customerName: name,
       customerPhone: phone,
@@ -54,6 +81,7 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
       deliverySlot: slot,
       paymentMethod: payment,
       notes,
+      redeemPoints: redeemablePts,
     });
     setPlacedOrder(order);
   };
@@ -190,6 +218,24 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
             </div>
 
             <div>
+              {savedAddresses.length > 0 && (
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">Saved:</span>
+                  {savedAddresses.map((sa) => (
+                    <button
+                      key={sa.id}
+                      type="button"
+                      onClick={() => {
+                        setArea(sa.area);
+                        setAddress(sa.address);
+                      }}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-300 bg-white hover:border-[#EE1C25] hover:text-[#EE1C25]"
+                    >
+                      {sa.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 {lang === "bn" ? "সম্পূর্ণ ঠিকানা *" : "Delivery Address *"}
               </label>
@@ -200,6 +246,15 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
                 placeholder={lang === "bn" ? "বাড়ি, রোড, ফ্ল্যাট নম্বর ও ল্যান্ডমার্ক" : "House, road, flat number & nearby landmark"}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
+              <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveThisAddress}
+                  onChange={(e) => setSaveThisAddress(e.target.checked)}
+                  className="rounded border-slate-300 accent-[#EE1C25]"
+                />
+                {lang === "bn" ? "এই ঠিকানাটি পরবর্তীর জন্য সেভ করুন" : "Save this address for future orders"}
+              </label>
             </div>
 
             <div>
@@ -243,6 +298,29 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
               />
             </div>
 
+            {/* Loyalty points redeem */}
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-900">
+                <Award className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {guestPoints > 0
+                    ? `You have ${guestPoints} pts (worth ৳${Math.round(guestPoints * settings.pointValueBdt)})`
+                    : `Earn +${willEarnPts} loyalty pts with this order!`}
+                </span>
+              </div>
+              {guestPoints > 0 && (
+                <label className="inline-flex items-center gap-1.5 font-bold text-amber-900 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={redeemPoints}
+                    onChange={(e) => setRedeemPoints(e.target.checked)}
+                    className="accent-[#EE1C25]"
+                  />
+                  Redeem
+                </label>
+              )}
+            </div>
+
             {/* Order Totals */}
             <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-1.5 text-sm">
               <div className="flex justify-between text-slate-600">
@@ -255,13 +333,25 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
                   <span className="font-bold">-{formatBDT(couponDiscount)}</span>
                 </div>
               )}
+              {loyaltyDiscount > 0 && (
+                <div className="flex justify-between text-amber-700">
+                  <span>Loyalty Points ({redeemablePts} pts)</span>
+                  <span className="font-bold">-{formatBDT(loyaltyDiscount)}</span>
+                </div>
+              )}
+              {vatAmount > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>VAT ({vatRatePct}%)</span>
+                  <span className="font-bold text-slate-900">{formatBDT(vatAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-slate-600">
                 <span>{t("deliveryFee", lang)}</span>
                 <span className="font-bold">{deliveryFee === 0 ? t("free", lang) : formatBDT(deliveryFee)}</span>
               </div>
               <div className="flex justify-between font-black text-base text-slate-900 pt-2 border-t border-slate-200">
                 <span>{t("total", lang)}</span>
-                <span className="text-[#E31837]">{formatBDT(cartTotal)}</span>
+                <span className="text-[#E31837]">{formatBDT(payableTotal)}</span>
               </div>
             </div>
 
@@ -269,7 +359,7 @@ export function CheckoutModal({ open, onClose, onOrderPlaced }: CheckoutModalPro
               type="submit"
               className="w-full py-3.5 rounded-xl bg-[#E31837] hover:bg-[#B91C1C] text-white font-extrabold text-sm shadow-lg"
             >
-              {t("placeOrder", lang)} • {formatBDT(cartTotal)}
+              {t("placeOrder", lang)} • {formatBDT(payableTotal)}
             </button>
           </form>
         )}

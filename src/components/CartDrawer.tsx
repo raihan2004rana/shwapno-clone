@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
+import { BookmarkPlus, Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
 import { formatBDT, t } from "@/lib/i18n";
 import { getRealImage, resolveProductImage } from "@/lib/imageAssets";
-import { FREE_DELIVERY_THRESHOLD, useStore } from "./StoreProvider";
+import { useStore } from "./StoreProvider";
 
 interface CartDrawerProps {
   open: boolean;
@@ -25,6 +25,11 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
     removeFromCart,
     applyCouponCode,
     removeCoupon,
+    addToCart,
+    createSavedList,
+    freeDeliveryThreshold,
+    vatRatePct,
+    vatAmount,
     db,
   } = useStore();
   const [couponInput, setCouponInput] = useState("");
@@ -32,8 +37,12 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
 
   if (!open) return null;
 
-  const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - cartSubtotal);
-  const progressPct = Math.min(100, (cartSubtotal / FREE_DELIVERY_THRESHOLD) * 100);
+  const remainingForFree = Math.max(0, freeDeliveryThreshold - cartSubtotal);
+  const progressPct = Math.min(100, (cartSubtotal / Math.max(1, freeDeliveryThreshold)) * 100);
+  const cartProductIds = new Set(cart.map((i) => i.productId));
+  const suggestions = db.products
+    .filter((p) => p.isActive && p.stock > 0 && !cartProductIds.has(p.id) && (p.isHotDeal || p.isOffer))
+    .slice(0, 4);
 
   const handleApply = (code?: string) => {
     const val = code ?? couponInput;
@@ -167,6 +176,50 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
               </div>
             ))
           )}
+
+          {/* Frequently Bought Together / Smart Add-ons */}
+          {cart.length > 0 && suggestions.length > 0 && (
+            <div className="pt-3 border-t border-dashed border-slate-200">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  {lang === "bn" ? "ভুলে যাননি তো? (দ্রুত যোগ করুন)" : "Frequently Bought Together"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => createSavedList(lang === "bn" ? `বাজার তালিকা (${new Date().toLocaleDateString()})` : `Bazar List ${new Date().toLocaleDateString()}`, true)}
+                  className="text-[10px] font-bold text-[#EE1C25] hover:underline flex items-center gap-1"
+                >
+                  <BookmarkPlus className="w-3 h-3" />
+                  {lang === "bn" ? "লিস্ট সেভ" : "Save as List"}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {suggestions.map((sp) => (
+                  <div key={sp.id} className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <img
+                      src={resolveProductImage(sp)}
+                      alt={sp.name}
+                      className="w-10 h-10 rounded-lg object-cover bg-white shrink-0 border border-slate-100"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold text-slate-800 truncate">{lang === "bn" ? sp.nameBn : sp.name}</p>
+                      <div className="flex items-center justify-between mt-0.5">
+                        <span className="text-[11px] font-black text-[#EE1C25]">{formatBDT(sp.price)}</span>
+                        <button
+                          type="button"
+                          onClick={() => addToCart(sp)}
+                          className="w-5 h-5 rounded-md bg-[#EE1C25] text-white flex items-center justify-center hover:bg-[#c81018]"
+                          aria-label={`Add ${sp.name}`}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer: coupon + totals */}
@@ -236,6 +289,12 @@ export function CartDrawer({ open, onClose, onCheckout }: CartDrawerProps) {
                 <div className="flex justify-between text-emerald-700">
                   <span>{t("discount", lang)}</span>
                   <span className="font-bold">-{formatBDT(couponDiscount)}</span>
+                </div>
+              )}
+              {vatAmount > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>VAT ({vatRatePct}%)</span>
+                  <span className="font-bold text-slate-900">{formatBDT(vatAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600">

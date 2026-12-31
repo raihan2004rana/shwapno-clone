@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Clock,
   Copy,
   CreditCard,
@@ -14,17 +15,16 @@ import {
   Heart,
   HelpCircle,
   Menu,
+  Mic,
+  MicOff,
   Phone,
   Search,
   ShieldCheck,
   ShoppingBag,
-  Smartphone,
   Sparkles,
   Store,
   Truck,
   User,
-  Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
 import { JobPosting, Product } from "@/lib/types";
@@ -34,15 +34,18 @@ import { BrandLogo } from "./BrandLogo";
 import { ProductCard } from "./ProductCard";
 import { CartDrawer } from "./CartDrawer";
 import { WishlistDrawer } from "./WishlistDrawer";
+import { BazarListDrawer } from "./BazarListDrawer";
 import { CheckoutModal } from "./CheckoutModal";
 import { OrderTrackingModal } from "./OrderTrackingModal";
 import { ProductDetailView } from "./ProductDetailView";
 import { QuickCategoryView, QuickCollectionConfig } from "./QuickCategoryView";
 import { OutletsPageView } from "./OutletsPageView";
+import { DeliveryLocationModal } from "./DeliveryLocationModal";
+import { CampaignDetailsView } from "./CampaignDetailsView";
 import { ChatbotWidget } from "./ChatbotWidget";
 import { FREE_DELIVERY_THRESHOLD, useStore } from "./StoreProvider";
 
-export type StorefrontTab = "home" | "categories" | "deals" | "winter" | "unilever" | "buy_save" | "brands" | "womens" | "new" | "offers" | "branches" | "careers";
+export type StorefrontTab = "home" | "categories" | "deals" | "winter" | "unilever" | "buy_save" | "brands" | "womens" | "new" | "offers" | "campaign" | "branches" | "careers";
 
 interface StorefrontAppProps {
   initialTab?: StorefrontTab;
@@ -804,10 +807,11 @@ export function StorefrontApp({
     db,
     lang,
     setLang,
-    syncStatus,
     cartCount,
     cartTotal,
     wishlistProducts,
+    savedLists,
+    recentlyViewedProducts,
     myGuestOrders,
     addToCart,
     showToast,
@@ -834,11 +838,11 @@ export function StorefrontApp({
   // Hero slider (7 official full-artwork Shwapno banners)
   const heroSlides = useMemo(
     (): Array<{ key: string; alt: string; targetTab: StorefrontTab }> => [
-      { key: "main-hero1", alt: "Super Saver Monthly Grocery - SAVE8 / SAVE10", targetTab: "offers" },
+      { key: "main-hero1", alt: "Super Saver Monthly Grocery - SAVE8 / SAVE10", targetTab: "campaign" },
       { key: "main-hero2", alt: "LUX GlutaCation", targetTab: "womens" },
       { key: "main-hero3", alt: "Winter Mania Up to 45% Off - UBL100", targetTab: "unilever" },
       { key: "main-hero4", alt: "Savings on BBQing @ Shwapno Online - Up to 50% Discount", targetTab: "deals" },
-      { key: "main-hero5", alt: "4 Ways to Save on Every Cart", targetTab: "offers" },
+      { key: "main-hero5", alt: "4 Ways to Save on Every Cart", targetTab: "campaign" },
       { key: "main-hero6", alt: "Himalaya Big Saving. Beautiful Skin. Up to 50% Off", targetTab: "winter" },
       { key: "main-hero7", alt: "EcoFlow Up to 11% Off", targetTab: "deals" },
     ],
@@ -868,8 +872,59 @@ export function StorefrontApp({
   // Drawers & modals
   const [cartOpen, setCartOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
+  const [bazarListOpen, setBazarListOpen] = useState(false);
+  const [bazarListTab, setBazarListTab] = useState<"lists" | "orders" | "profile">("lists");
+  const [voiceListening, setVoiceListening] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
+
+  const handleVoiceSearch = () => {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+    };
+    const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Rec) {
+      showToast(lang === "bn" ? "আপনার ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না" : "Voice search is not supported in this browser", "info");
+      return;
+    }
+    try {
+      const rec = new Rec();
+      rec.lang = lang === "bn" ? "bn-BD" : "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setVoiceListening(true);
+      rec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) {
+          setSearchQuery(transcript);
+          setSearchOpen(true);
+          showToast(lang === "bn" ? `শোনা গেছে: "${transcript}"` : `Heard: "${transcript}"`, "success");
+        }
+      };
+      rec.onerror = () => setVoiceListening(false);
+      rec.onend = () => setVoiceListening(false);
+      rec.start();
+    } catch {
+      setVoiceListening(false);
+    }
+  };
   const [trackOrderId, setTrackOrderId] = useState<string | undefined>(undefined);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [activeCollection, setActiveCollection] = useState<QuickCollectionConfig | null>(null);
@@ -881,7 +936,7 @@ export function StorefrontApp({
   // Startup Promo Popup (popup1.webp & popup2.webp)
   const promoSlides = useMemo(
     (): Array<{ key: string; alt: string; targetTab: StorefrontTab }> => [
-      { key: "popup1", alt: "Super Saver Monthly Grocery - SAVE8 / SAVE10", targetTab: "offers" },
+      { key: "popup1", alt: "Super Saver Monthly Grocery - SAVE8 / SAVE10", targetTab: "campaign" },
       { key: "popup2", alt: "Himalaya 2027 New Year Sale - Up to 50% Off", targetTab: "winter" },
     ],
     []
@@ -889,6 +944,22 @@ export function StorefrontApp({
   const [promoOpen, setPromoOpen] = useState<boolean>(initialTab === "home" && !initialProductId);
   const [promoIdx, setPromoIdx] = useState(0);
   const [promoPaused, setPromoPaused] = useState(false);
+
+  // Exact Shwapno Sign in / Sign up Modal state (guest-isolated session)
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authPhone, setAuthPhone] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [guestUserLabel, setGuestUserLabel] = useState<string | null>(null);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("shwapno_auth_label_v1");
+      if (saved && !saved.trim().startsWith("{")) setGuestUserLabel(saved);
+      const savedLoc = window.localStorage.getItem("shwapno_delivery_location_v1");
+      if (savedLoc) setDeliveryLocation(savedLoc);
+    } catch {}
+  }, []);
 
   // Careers apply modal
   const [applyingJob, setApplyingJob] = useState<JobPosting | null>(null);
@@ -938,6 +1009,8 @@ export function StorefrontApp({
       if (ev.key === "Escape") {
         setCatDropdownOpen(false);
         setPromoOpen(false);
+        setAuthOpen(false);
+        setLocationModalOpen(false);
       }
     };
     document.addEventListener("mousedown", onClickOutside);
@@ -1293,21 +1366,50 @@ export function StorefrontApp({
             />
           </button>
 
-          {/* Delivery Location Selector Pill */}
-          <div className="hidden lg:flex items-center gap-1.5 border border-white/55 hover:border-white rounded-md px-3 py-1.5 text-[11px] font-medium shrink-0 transition-colors">
-            <Truck className="w-3.5 h-3.5 text-white shrink-0" />
-            <select
+          {/* Delivery Location Pin Picker Trigger Pill + Anchored Popover (Exact Screenshot!) */}
+          <div className="hidden lg:block relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setLocationModalOpen((v) => !v)}
               aria-label="Select your delivery location"
-              value={deliveryLocation}
-              onChange={(e) => setDeliveryLocation(e.target.value)}
-              className="bg-transparent text-white text-[11px] font-medium focus:outline-none cursor-pointer pr-1"
+              aria-expanded={locationModalOpen}
+              className="flex items-center gap-2 border border-white/55 hover:border-white hover:bg-white/10 rounded-md px-3 h-[38px] text-left transition-colors max-w-[225px]"
             >
-              {DELIVERY_AREAS.map((area) => (
-                <option key={area} value={area} className="text-slate-900">
-                  {area}
-                </option>
-              ))}
-            </select>
+              <Truck className="w-4 h-4 text-white shrink-0" />
+              {deliveryLocation && deliveryLocation !== DELIVERY_AREAS[0] ? (
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-[10px] font-bold text-white whitespace-nowrap">
+                    {lang === "bn" ? "আজ: ১২PM - ১PM" : "Today: 12PM - 1PM"}
+                  </span>
+                  <span className="block text-[10.5px] font-medium text-white/95 truncate">
+                    {deliveryLocation} ⌄
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[11px] font-medium text-white whitespace-nowrap">
+                  {lang === "bn" ? "ডেলিভারি লোকেশন দিন" : "Select your delivery location"}
+                </span>
+              )}
+            </button>
+
+            <DeliveryLocationModal
+              open={locationModalOpen}
+              onClose={() => setLocationModalOpen(false)}
+              currentLocation={deliveryLocation}
+              lang={lang}
+              onConfirm={(shortArea, fullAddress) => {
+                setDeliveryLocation(shortArea);
+                try {
+                  window.localStorage.setItem("shwapno_delivery_location_v1", shortArea);
+                } catch {}
+                showToast(
+                  lang === "bn"
+                    ? `ডেলিভারি লোকেশন সেট হয়েছে: ${shortArea}`
+                    : `Delivery location set: ${fullAddress}`,
+                  "success"
+                );
+              }}
+            />
           </div>
 
           {/* White Search Bar + Bright Yellow Search Button */}
@@ -1344,6 +1446,17 @@ export function StorefrontApp({
                   <X className="w-4 h-4" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={handleVoiceSearch}
+                title={lang === "bn" ? "ভয়েস সার্চ (বাংলা / EN)" : "Voice Search (EN / BN)"}
+                aria-label="Voice Search"
+                className={`px-2.5 flex items-center justify-center transition-colors ${
+                  voiceListening ? "text-[#EE1C25] animate-pulse" : "text-slate-400 hover:text-[#EE1C25]"
+                }`}
+              >
+                {voiceListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1403,14 +1516,18 @@ export function StorefrontApp({
             )}
           </div>
 
-          {/* Yellow Gradient "Download App Now" Pill */}
+          {/* Real "Download App Now" Banner Image Button (exact original unclipped shape) */}
           <button
             type="button"
             onClick={() => showToast("Shwapno Mobile App available on Google Play & App Store!", "info")}
-            className="hidden xl:flex items-center gap-2 bg-gradient-to-r from-[#FFE259] to-[#FFA751] text-slate-950 font-black text-[11px] px-3.5 py-2 rounded-md shadow-sm hover:brightness-105 shrink-0"
+            aria-label="Download App Now"
+            className="hidden xl:flex items-center hover:brightness-105 transition-all shrink-0 p-0 bg-transparent focus:outline-none"
           >
-            <Smartphone className="w-4 h-4 text-[#E31837]" />
-            <span>{lang === "bn" ? "অ্যাপ ডাউনলোড" : "Download App Now"}</span>
+            <img
+              src={getRealImage("app-banner")}
+              alt="Download App Now"
+              className="h-[38px] w-auto block object-contain"
+            />
           </button>
 
           {/* Right Controls: বাংলা | Sign in / Sign up | Wishlist */}
@@ -1418,9 +1535,27 @@ export function StorefrontApp({
             <button
               type="button"
               onClick={() => setLang(lang === "en" ? "bn" : "en")}
-              className="px-3 py-1.5 rounded-md border border-white/60 hover:bg-white/15 text-[11px] font-bold transition-colors"
+              className="h-[38px] px-3.5 rounded-md border border-white/60 hover:bg-white/15 text-[12px] font-bold transition-colors flex items-center"
             >
               {lang === "en" ? "বাংলা" : "EN"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBazarListTab("lists");
+                setBazarListOpen(true);
+              }}
+              className="relative p-1.5 rounded-md hover:bg-white/15 transition-colors"
+              aria-label="My Bazar Lists & Rewards"
+              title="Bazar Lists & Rewards"
+            >
+              <ClipboardList className="w-4 h-4" />
+              {savedLists.length > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#FFD400] text-slate-950 text-[9px] font-black min-w-[15px] h-[15px] px-0.5 rounded-full flex items-center justify-center">
+                  {savedLists.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -1441,13 +1576,26 @@ export function StorefrontApp({
             <button
               type="button"
               onClick={() => {
-                setTrackOrderId(undefined);
-                setTrackOpen(true);
+                if (guestUserLabel || myGuestOrders.length > 0) {
+                  setTrackOrderId(undefined);
+                  setTrackOpen(true);
+                } else {
+                  setAuthError("");
+                  setAuthOpen(true);
+                }
               }}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-white/60 hover:bg-white/15 text-[11px] font-bold transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-md border border-white/60 hover:bg-white/15 text-[12px] font-bold transition-colors"
             >
-              <User className="w-3.5 h-3.5" />
-              <span>{myGuestOrders.length > 0 ? `${t("trackOrder", lang)} (${myGuestOrders.length})` : lang === "bn" ? "সাইন ইন / সাইন আপ" : "Sign in / Sign up"}</span>
+              <User className="w-4 h-4 fill-white" />
+              <span>
+                {guestUserLabel
+                  ? guestUserLabel
+                  : myGuestOrders.length > 0
+                  ? `${t("trackOrder", lang)} (${myGuestOrders.length})`
+                  : lang === "bn"
+                  ? "সাইন ইন / সাইন আপ"
+                  : "Sign in / Sign up"}
+              </span>
             </button>
 
             <button
@@ -1523,28 +1671,14 @@ export function StorefrontApp({
               ))}
             </div>
 
-            {/* Far Right Utility Links */}
-            <div className="hidden lg:flex items-center gap-4 ml-auto text-[11px] font-medium text-slate-600 shrink-0">
-              <button type="button" onClick={() => { setActiveProduct(null); setActiveCollection(null); setTab("branches"); }} className="flex items-center gap-1 hover:text-[#EE1C25]">
+            {/* Far Right Utility Links (Exact shwapno.com — Our outlets & Help line only) */}
+            <div className="hidden lg:flex items-center gap-5 ml-auto text-[11.5px] font-medium text-slate-600 shrink-0">
+              <button type="button" onClick={() => { setActiveProduct(null); setActiveCollection(null); setTab("branches"); }} className="flex items-center gap-1.5 hover:text-[#EE1C25] transition-colors">
                 <Store className="w-3.5 h-3.5" /> {lang === "bn" ? "আমাদের আউটলেট" : "Our outlets"}
               </button>
-              <button type="button" onClick={() => { setActiveProduct(null); setActiveCollection(null); setTab("careers"); }} className="flex items-center gap-1 hover:text-[#EE1C25]">
+              <button type="button" onClick={() => { setActiveProduct(null); setActiveCollection(null); setTab("careers"); }} className="flex items-center gap-1.5 hover:text-[#EE1C25] transition-colors">
                 <HelpCircle className="w-3.5 h-3.5" /> {lang === "bn" ? "হেল্প লাইন" : "Help line"}
               </button>
-              {mode === "nextjs" && (
-                <a href="/admin" className="text-[#EE1C25] font-extrabold hover:underline">
-                  Admin
-                </a>
-              )}
-              <span
-                title={syncStatus.message}
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                  syncStatus.isDemo ? "bg-slate-100 text-slate-500" : "bg-emerald-50 text-emerald-700"
-                }`}
-              >
-                {syncStatus.isDemo ? <WifiOff className="w-2.5 h-2.5" /> : <Wifi className="w-2.5 h-2.5" />}
-                {syncStatus.isDemo ? "Offline" : "Live"}
-              </span>
             </div>
           </div>
         </nav>
@@ -2539,6 +2673,32 @@ export function StorefrontApp({
                   </div>
                 </div>
               </div>
+
+              {/* Recently Viewed Products */}
+              {recentlyViewedProducts.length > 0 && (
+                <section className="pt-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide">
+                      {lang === "bn" ? "সম্প্রতি দেখা পণ্য" : "Recently Viewed Products"}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBazarListTab("orders");
+                        setBazarListOpen(true);
+                      }}
+                      className="text-xs font-bold text-[#EE1C25] hover:underline"
+                    >
+                      {lang === "bn" ? "আমার অর্ডার হিস্ট্রি →" : "My Orders & Reorder →"}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    {recentlyViewedProducts.slice(0, 6).map((rp) => (
+                      <ProductCard key={rp.id} product={rp} onSelect={setActiveProduct} />
+                    ))}
+                  </div>
+                </section>
+              )}
             </section>
           </>
         )}
@@ -3118,6 +3278,18 @@ export function StorefrontApp({
           </section>
         )}
 
+        {/* ==================== CAMPAIGN DETAILS PAGE (Super Saver Monthly Bazar + Shop More Feel The Boom!) ==================== */}
+        {tab === "campaign" && (
+          <CampaignDetailsView
+            onGoHome={() => {
+              setActiveProduct(null);
+              setActiveCollection(null);
+              setTab("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        )}
+
         {/* ==================== OUR OUTLETS (LIVE INTERACTIVE MAP + 1068 OUTLETS!) ==================== */}
         {tab === "branches" && (
           <OutletsPageView
@@ -3249,9 +3421,144 @@ export function StorefrontApp({
       {/* Drawers & Modals */}
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
       <WishlistDrawer open={wishlistOpen} onClose={() => setWishlistOpen(false)} onSelectProduct={setActiveProduct} />
+      <BazarListDrawer
+        open={bazarListOpen}
+        initialTab={bazarListTab}
+        onClose={() => setBazarListOpen(false)}
+        onTrackOrder={(orderId) => { setTrackOrderId(orderId); setTrackOpen(true); }}
+      />
       <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} onOrderPlaced={(order) => { setTrackOrderId(order.id); setTrackOpen(true); }} />
       <OrderTrackingModal open={trackOpen} onClose={() => setTrackOpen(false)} initialOrderId={trackOrderId} />
       <ChatbotWidget onSelectProduct={setActiveProduct} />
+
+      {/* Exact Shwapno Sign in / Sign up Popup Modal */}
+      {authOpen && (
+        <div
+          className="fixed inset-0 z-[135] bg-black/55 flex items-center justify-center p-4 pt-12 animate-fade-in"
+          onClick={() => setAuthOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sign in"
+        >
+          <div
+            className="relative w-full max-w-[440px] bg-white rounded-xl shadow-2xl pt-14 pb-8 px-6 sm:px-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Overlapping Circular Shwapno Logo Badge */}
+            <div className="absolute left-1/2 -translate-x-1/2 -top-[42px] w-[84px] h-[84px] rounded-full bg-white shadow-md flex items-center justify-center p-1 border border-red-100">
+              <img
+                src={getRealImage("logo_circle-login")}
+                alt="Shwapno"
+                className="w-full h-full object-contain rounded-full block"
+              />
+            </div>
+
+            {/* Thin Red Close Button */}
+            <button
+              type="button"
+              onClick={() => setAuthOpen(false)}
+              aria-label="Close sign in dialog"
+              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full hover:bg-red-50 text-[#C8102E] flex items-center justify-center transition-colors"
+            >
+              <X className="w-5 h-5 stroke-[1.75]" />
+            </button>
+
+            <h2 className="text-center text-[17px] sm:text-[18px] font-bold text-slate-900 mb-5">
+              {lang === "bn" ? "সাইন ইন করে সেরা অভিজ্ঞতা নিন" : "Sign in to get best online experience"}
+            </h2>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleaned = authPhone.replace(/\D/g, "").replace(/^880/, "").replace(/^0/, "");
+                if (!/^1\d{9}$/.test(cleaned)) {
+                  setAuthError(
+                    lang === "bn"
+                      ? "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 17XXXXXXXX)"
+                      : "Please enter a valid 10-digit BD mobile number (e.g. 17XXXXXXXX)."
+                  );
+                  return;
+                }
+                const label = `+880 ${cleaned}`;
+                setAuthError("");
+                setGuestUserLabel(label);
+                try {
+                  window.localStorage.setItem("shwapno_auth_label_v1", label);
+                } catch {}
+                setAuthPhone("");
+                setAuthOpen(false);
+                showToast(lang === "bn" ? `সাইন ইন সম্পন্ন: ${label}` : `Signed in as ${label}`, "success");
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <div className="flex items-center border border-slate-300 rounded-md h-[46px] overflow-hidden focus-within:border-[#C80000] transition-colors bg-white">
+                  {/* BD Flag Selector */}
+                  <div className="h-full px-3 border-r border-slate-200 flex items-center gap-1.5 shrink-0 bg-white">
+                    <svg viewBox="0 0 28 18" className="w-6 h-4 rounded-[2px] shadow-xs" aria-label="Bangladesh flag">
+                      <rect width="28" height="18" fill="#006A4E" />
+                      <circle cx="12.5" cy="9" r="5" fill="#F42A41" />
+                    </svg>
+                    <svg viewBox="0 0 10 6" className="w-2.5 h-1.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M1 1l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </div>
+                  {/* +880 Prefix + Input */}
+                  <span className="pl-3 pr-1.5 text-sm font-medium text-slate-800 select-none">+880</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={authPhone}
+                    onChange={(e) => {
+                      setAuthPhone(e.target.value);
+                      if (authError) setAuthError("");
+                    }}
+                    placeholder="1XXXXXXXXXX"
+                    className="flex-1 h-full pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none bg-transparent"
+                  />
+                </div>
+                {authError && (
+                  <p className="mt-1.5 text-[11px] font-medium text-[#C80000]">{authError}</p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-full bg-[#C80000] hover:bg-[#A60000] text-white font-bold text-sm shadow-sm transition-colors"
+              >
+                {lang === "bn" ? "লগইন" : "Login"}
+              </button>
+            </form>
+
+            <div className="mt-4 text-center space-y-3">
+              <p className="text-[12.5px] font-medium text-slate-700">
+                {lang === "bn" ? "অথবা সাইন ইন করুন" : "or, sign in with"}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const label = lang === "bn" ? "গুগল গেস্ট" : "Google Guest";
+                  setGuestUserLabel(label);
+                  try {
+                    window.localStorage.setItem("shwapno_auth_label_v1", label);
+                  } catch {}
+                  setAuthOpen(false);
+                  showToast(lang === "bn" ? "গুগল গেস্ট হিসেবে সাইন ইন হয়েছে!" : "Signed in with Google (Demo Guest)", "success");
+                }}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-[13px] font-medium text-slate-700 transition-colors"
+              >
+                <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                </svg>
+                <span>{lang === "bn" ? "সাইন ইন" : "Sign in"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Startup Promo Popup (popup1.webp & popup2.webp) */}
       {promoOpen && (

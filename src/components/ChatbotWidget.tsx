@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Bot, MessageCircle, Send, ShoppingCart, Sparkles, Star, X } from "lucide-react";
+import { Bot, Send, ShoppingCart, Sparkles, Star, X } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatBDT, t } from "@/lib/i18n";
 import { resolveProductImage } from "@/lib/imageAssets";
@@ -206,15 +206,54 @@ export function ChatbotWidget({ onSelectProduct }: ChatbotWidgetProps) {
         </div>
       )}
 
-      {/* Floating launcher */}
+      {/* Floating Shwapno Red-Ring Animated Bird Mascot Launcher */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="group flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-[#E31837] to-emerald-600 text-white font-extrabold text-sm shadow-xl shadow-red-600/25 hover:scale-105 transition-transform"
+        className="w-[64px] h-[64px] rounded-full bg-[#EE1C25] p-[7px] shadow-[0_8px_22px_rgba(238,28,37,0.42)] hover:scale-105 transition-transform flex items-center justify-center focus:outline-none"
         aria-label="Open Help Center Chatbot"
+        title={lang === "bn" ? "সহায়তা চ্যাট" : "Help Chat"}
       >
-        {open ? <X className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
-        <span>{lang === "bn" ? "সহায়তা চ্যাট" : "Help Chat"}</span>
+        {open ? (
+          <X className="w-7 h-7 text-white stroke-[2.5]" />
+        ) : (
+          <span className="w-full h-full rounded-full bg-[#FFF5DF] flex items-center justify-center overflow-hidden">
+            <svg
+              viewBox="0 0 64 64"
+              className="w-[46px] h-[46px] animate-bird-bob"
+              aria-hidden="true"
+            >
+              {/* Two cute left tail feathers */}
+              <ellipse cx="14" cy="24" rx="7" ry="3.2" transform="rotate(-22 14 24)" fill="#F03842" />
+              <ellipse cx="15" cy="31" rx="6.5" ry="2.8" transform="rotate(8 15 31)" fill="#B81D24" />
+              {/* Head crest tuft */}
+              <path d="M32 15 Q35 6 39 11 Q36 14 35 17 Z" fill="#E31837" />
+              {/* Tiny yellow feet */}
+              <path d="M27 51 L25 56 M27 51 L27 56.5 M27 51 L29 56" stroke="#FBBF24" strokeWidth="2.1" strokeLinecap="round" fill="none" />
+              <path d="M37 51 L35 56 M37 51 L37 56.5 M37 51 L39 56" stroke="#FBBF24" strokeWidth="2.1" strokeLinecap="round" fill="none" />
+              {/* Side wings */}
+              <ellipse cx="19" cy="39" rx="4.5" ry="7.5" transform="rotate(14 19 39)" fill="#F4666E" />
+              <ellipse cx="45" cy="39" rx="4.5" ry="7.5" transform="rotate(-14 45 39)" fill="#F4666E" />
+              {/* Chubby red body */}
+              <circle cx="32" cy="34" r="16.5" fill="#E61E2A" />
+              {/* Soft white belly */}
+              <ellipse cx="32" cy="40.5" rx="11.5" ry="9.5" fill="#FFFDF8" />
+              {/* Rosy cheeks */}
+              <ellipse cx="22.5" cy="34" rx="3" ry="1.8" fill="#FFB3B8" opacity="0.85" />
+              <ellipse cx="41.5" cy="34" rx="3" ry="1.8" fill="#FFB3B8" opacity="0.85" />
+              {/* Big glossy eyes */}
+              <circle cx="26.5" cy="29.5" r="5" fill="#ffffff" />
+              <circle cx="37.5" cy="29.5" r="5" fill="#ffffff" />
+              <circle cx="27.2" cy="29.8" r="3" fill="#1F2937" />
+              <circle cx="36.8" cy="29.8" r="3" fill="#1F2937" />
+              <circle cx="28.3" cy="28.4" r="1.1" fill="#ffffff" />
+              <circle cx="37.9" cy="28.4" r="1.1" fill="#ffffff" />
+              {/* Cute yellow triangular beak */}
+              <polygon points="32,31.5 28.5,35.8 35.5,35.8" fill="#FACC15" />
+              <polygon points="32,37.8 29.2,35.5 34.8,35.5" fill="#F59E0B" />
+            </svg>
+          </span>
+        )}
       </button>
     </div>
   );
