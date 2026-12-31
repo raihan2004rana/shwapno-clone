@@ -129,6 +129,22 @@ window.__FIREBASE_CONFIG__ = {
 
 ---
 
+## Production Readiness (Before Commercial Launch)
+
+This project is ready out of the box for **portfolios, demos, prototypes, and client presentations**.  
+If you want to launch a **real business** with real money and thousands of customers, apply these **6 backend & security upgrades** (full checklist in [`PRODUCTION_GUIDE.md`](PRODUCTION_GUIDE.md)):
+
+| Area | Current (Demo Mode) | Required for Real Production |
+| :--- | :--- | :--- |
+| **Database** | `localStorage` + seed data (optional Firebase template) | Real **Firebase Firestore (with Rules)** / **Supabase (PostgreSQL)** / **MongoDB** |
+| **Admin Auth & Security** | Client-side demo array (`admin123`, PIN `2026`) | Server-side Auth (**Firebase Auth / NextAuth / Supabase Auth** + hashed passwords + RBAC) |
+| **Customer Sign-in** | Local demo phone/Google label | Real **SMS OTP Gateway** (e.g., Greenweb / BulkSMSBD) + real Google OAuth |
+| **Payments** | Demo `paid`/`unpaid` status toggle | Real **SSLCommerz / bKash PGW / Nagad API** with server-side webhook verify |
+| **Image Hosting** | `public/images/real/` (and ~16 MB base64 in HTML exports) | **Cloudinary / AWS S3 / Firebase Storage** + `next/image` optimization |
+| **Brand & Assets** | Shwapno demo clone assets | **Your own brand name, logo, and own/licensed product photos** |
+
+---
+
 ## Notes
 
 - This project is a **demo / portfolio supermarket e-commerce implementation** using sample pricing, demo credentials, and offline-safe Firebase placeholders. Brand names, logos, and product photography belong to their respective owners.
